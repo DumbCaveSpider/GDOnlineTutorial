@@ -47,7 +47,7 @@ bool ImprovedTutorialPopup::init() {
     });
     m_buttonMenu->addChildAtPosition(addBtn, Anchor::BottomRight, CCPointZero, false);
 
-    m_spinner = LoadingSpinner::create(30.f);
+    m_spinner = LoadingSpinner::create(60.f);
     m_mainLayer->addChildAtPosition(m_spinner, Anchor::Center, {0.f, -40.f}, false);
 
     m_statusLabel = Label::create("Failed to load tutorials", "bigFont.fnt");
@@ -55,23 +55,76 @@ bool ImprovedTutorialPopup::init() {
     m_statusLabel->setVisible(false);
     m_mainLayer->addChildAtPosition(m_statusLabel, Anchor::Center, {0.f, -40.f}, false);
 
+    // pagination
+    auto prevSpr = CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png");
+    m_prevPageBtn = Button::createWithNode(prevSpr, [this](auto) {
+        if (m_page > 0) this->showPage(m_page - 1);
+    });
+    m_buttonMenu->addChildAtPosition(m_prevPageBtn, Anchor::Left, {-20.f, -10.f}, false);
+
+    auto nextSpr = CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png");
+    nextSpr->setFlipX(true);
+    m_nextPageBtn = Button::createWithNode(nextSpr, [this](auto) {
+        this->showPage(m_page + 1);
+    });
+    m_buttonMenu->addChildAtPosition(m_nextPageBtn, Anchor::Right, {20.f, -10.f}, false);
+
+    m_pageLabel = Label::create("", "goldFont.fnt");
+    m_pageLabel->setScale(0.45f);
+    m_mainLayer->addChildAtPosition(m_pageLabel, Anchor::Bottom, {0.f, -10.f}, false);
+
     this->fetchTutorials();
 
     return true;
 }
 
-void ImprovedTutorialPopup::fetchTutorials() {
+void ImprovedTutorialPopup::showPage(size_t page) {
+    // pages come from the server; the request result calls displayPage()
+    m_page = page;
+    this->fetchTutorials();
+}
+
+void ImprovedTutorialPopup::displayPage() {
     m_list->clear();
 
-    // vanilla tutorial cell
-    auto cell = TutorialCell::create(CCSprite::createWithSpriteFrameName("particle_213_001.png"), "How To Play", "Original tutorial by RobTop Games. Teaches the outdated basics of the game.", "RobTop", 71, [=]() {
-        TutorialLayer::create()->show();
-    });
-    m_list->addCell(cell);
+    // vanilla tutorial cell, pinned to the first page
+    if (m_page == 0) {
+        auto cell = TutorialCell::create(CCSprite::createWithSpriteFrameName("particle_213_001.png"), "How To Play", "Original tutorial by RobTop Games. Teaches the outdated basics of the game.", "RobTop", 71, [=]() {
+            TutorialLayer::create()->show();
+        });
+        m_list->addCell(cell);
+    }
 
+    for (auto const& tutorial : m_tutorials) {
+        int id = tutorial.id;
+        CCSprite* icon = api::createEmoteSprite(tutorial.emote);
+        auto cell = TutorialCell::create(
+            icon,
+            tutorial.title,
+            tutorial.description,
+            tutorial.username,
+            tutorial.accountId,
+            [id]() {
+                if (auto popup = CustomTutorialPopup::create(id)) popup->show();
+            });
+        m_list->addCell(cell);
+    }
+
+    m_list->getScrollLayer()->scrollToTop();
+
+    m_pageLabel->setString(fmt::format("Page {} / {}", m_page + 1, m_totalPages).c_str());
+    m_pageLabel->setVisible(m_totalPages > 1);
+    m_prevPageBtn->setVisible(m_page > 0);
+    m_nextPageBtn->setVisible(m_page + 1 < m_totalPages);
+}
+
+void ImprovedTutorialPopup::fetchTutorials() {
+    m_prevPageBtn->setVisible(false);
+    m_nextPageBtn->setVisible(false);
     m_spinner->setVisible(true);
     m_statusLabel->setVisible(false);
-    m_listener.spawn(web::WebRequest().get(api::baseUrl() + "/getTutorials"), [this](web::WebResponse res) {
+    auto url = fmt::format("{}/getTutorials?page={}", api::baseUrl(), m_page);
+    m_listener.spawn(web::WebRequest().get(url), [this](web::WebResponse res) {
         this->onTutorialsLoaded(res);
     });
 }
@@ -82,27 +135,21 @@ void ImprovedTutorialPopup::onTutorialsLoaded(web::WebResponse const& res) {
     auto result = api::parseTutorialList(res);
     if (!result) {
         log::error("Failed to load tutorials: {}", result.unwrapErr());
+        m_tutorials.clear();
+        m_totalPages = std::max<size_t>(m_totalPages, 1);
+        this->displayPage();
         m_statusLabel->setVisible(true);
         return;
     }
 
-    for (auto const& tutorial : result.unwrap()) {
-        auto const& desc = tutorial.description;
-        int id = tutorial.id;
-        CCSprite* icon = nullptr;
-        if (!tutorial.emote.empty()) icon = EmoteSprite::createWithName(tutorial.emote);
-        if (!icon) icon = CCSprite::createWithSpriteFrameName("geode.loader/pin.png");
-        auto cell = TutorialCell::create(
-            icon,
-            tutorial.title,
-            desc,
-            tutorial.username,
-            tutorial.accountId,
-            [id]() {
-                if (auto popup = CustomTutorialPopup::create(id)) popup->show();
-            });
-        m_list->addCell(cell);
+    auto page = std::move(result).unwrap();
+    m_totalPages = static_cast<size_t>(page.totalPages);
+    // page went out of range (e.g. tutorials were deleted): jump to the last page
+    if (page.tutorials.empty() && m_page > 0 && m_page >= m_totalPages) {
+        return this->showPage(m_totalPages - 1);
     }
+    m_tutorials = std::move(page.tutorials);
+    this->displayPage();
 }
 
 void ImprovedTutorialPopup::startCreateFlow() {
@@ -171,7 +218,7 @@ void ImprovedTutorialPopup::registerWithServer(std::string token) {
         if (m_authProcess) m_authProcess->setSuccess("Logged in!");
         this->endCreateFlow();  // closes the process popup
 
-        if (auto popup = CreateTutorialPopup::create(token, [self = Ref(this)]() { self->fetchTutorials(); })) {
+        if (auto popup = CreateTutorialPopup::create(token, [self = Ref(this)]() { self->showPage(0); })) {
             popup->show();
         }
     });

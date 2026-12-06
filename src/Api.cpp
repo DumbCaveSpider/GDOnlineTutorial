@@ -31,12 +31,29 @@ namespace api {
         return t;
     }
 
-    Result<std::vector<TutorialInfo>> parseTutorialList(web::WebResponse const& res) {
+    Result<TutorialListPage> parseTutorialList(web::WebResponse const& res) {
         GEODE_UNWRAP_INTO(auto json, checkedJson(res));
-        if (!json.isArray()) return Err("Invalid response from server");
-        std::vector<TutorialInfo> out;
-        for (auto const& v : json) out.push_back(parseInfo(v));
+        if (!json.isObject() || !json["tutorials"].isArray()) return Err("Invalid response from server");
+        TutorialListPage out;
+        for (auto const& v : json["tutorials"]) out.tutorials.push_back(parseInfo(v));
+        out.page = static_cast<int>(json["page"].asInt().unwrapOr(0));
+        out.totalPages = std::max(1, static_cast<int>(json["totalPages"].asInt().unwrapOr(1)));
+        out.total = static_cast<int>(json["total"].asInt().unwrapOr(0));
         return Ok(std::move(out));
+    }
+
+    EmoteSprite* createEmoteSprite(std::string const& emote) {
+        if (emote.empty()) return nullptr;
+        if (emote.starts_with("particle:")) {
+            auto index = numFromString<unsigned int>(emote.substr(9));
+            if (!index) return nullptr;
+            for (int i = 0; i < EmoteSprite::defCount(); i++) {
+                auto def = EmoteSprite::defAtIndex(i);
+                if (def && def->m_particleIndex == *index) return EmoteSprite::createWithDef(def);
+            }
+            return nullptr;
+        }
+        return EmoteSprite::createWithName(emote);
     }
 
     Result<Tutorial> parseTutorial(web::WebResponse const& res) {

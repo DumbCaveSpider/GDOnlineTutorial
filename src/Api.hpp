@@ -23,8 +23,17 @@ namespace api {
         std::vector<TutorialPage> pages;
     };
 
+    struct TutorialListPage {
+        std::vector<TutorialInfo> tutorials;
+        int page = 0;
+        int totalPages = 1;
+        int total = 0;
+    };
+
     std::string baseUrl();
 
-    geode::Result<std::vector<TutorialInfo>> parseTutorialList(geode::utils::web::WebResponse const& res);
+    EmoteSprite* createEmoteSprite(std::string const& emote);
+
+    geode::Result<TutorialListPage> parseTutorialList(geode::utils::web::WebResponse const& res);
     geode::Result<Tutorial> parseTutorial(geode::utils::web::WebResponse const& res);
 }

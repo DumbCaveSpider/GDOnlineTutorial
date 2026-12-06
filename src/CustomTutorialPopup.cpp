@@ -44,25 +44,27 @@ bool CustomTutorialPopup::initPreview(std::string title, std::vector<api::Tutori
 bool CustomTutorialPopup::setupUI() {
     if (!Popup::init(420.f, 260.f)) return false;
 
-    this->setTitle("Loading...");
+    this->setTitle("");
+    m_title->setFont("bigFont.fnt");
 
     m_spinner = LoadingSpinner::create(40.f);
     m_mainLayer->addChildAtPosition(m_spinner, Anchor::Center, CCPointZero, false);
 
-    m_statusLabel = Label::create("", "bigFont.fnt");
+    m_statusLabel = Label::create("", "goldFont.fnt");
     m_statusLabel->setScale(0.5f);
     m_statusLabel->setVisible(false);
+    m_statusLabel->setZOrder(1);
     m_mainLayer->addChildAtPosition(m_statusLabel, Anchor::Center, CCPointZero, false);
 
     // page navigation
     auto prevSpr = CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png");
     m_prevBtn = Button::createWithNode(prevSpr, [this](auto) { this->onPrev(nullptr); });
-    m_buttonMenu->addChildAtPosition(m_prevBtn, Anchor::Left, {-5.f, 0.f}, false);
+    m_buttonMenu->addChildAtPosition(m_prevBtn, Anchor::Left, {-20.f, 0.f}, false);
 
     auto nextSpr = CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png");
     nextSpr->setFlipX(true);
     m_nextBtn = Button::createWithNode(nextSpr, [this](auto) { this->onNext(nullptr); });
-    m_buttonMenu->addChildAtPosition(m_nextBtn, Anchor::Right, {5.f, 0.f}, false);
+    m_buttonMenu->addChildAtPosition(m_nextBtn, Anchor::Right, {20.f, 0.f}, false);
 
     m_pageLabel = Label::create("", "goldFont.fnt");
     m_pageLabel->setScale(0.5f);
@@ -76,10 +78,10 @@ bool CustomTutorialPopup::setupUI() {
 
 void CustomTutorialPopup::onLoaded(web::WebResponse const& res) {
     m_spinner->setVisible(false);
+    m_title->setFont("bigFont.fnt");
 
     auto result = api::parseTutorial(res);
     if (!result) {
-        this->setTitle("Error");
         m_statusLabel->setString(fmt::format("Failed to load tutorial:\n{}", result.unwrapErr()).c_str());
         m_statusLabel->setVisible(true);
         return;
@@ -91,6 +93,7 @@ void CustomTutorialPopup::onLoaded(web::WebResponse const& res) {
 
 void CustomTutorialPopup::showTutorial(std::string const& title, std::vector<api::TutorialPage> pages) {
     this->setTitle(title);
+    m_title->setFont("bigFont.fnt");
     m_pages = std::move(pages);
 
     if (m_pages.empty()) {

@@ -5,6 +5,7 @@
 #include <dankmeme.argon/argon.hpp>
 #include <dankmeme.argon/argon/discord.hpp>
 #include <cue/ListNode.hpp>
+#include "Api.hpp"
 
 using namespace geode::prelude;
 
@@ -13,6 +14,8 @@ protected:
     bool init();
     void fetchTutorials();
     void onTutorialsLoaded(web::WebResponse const& res);
+    void showPage(size_t page);
+    void displayPage();
 
     void startCreateFlow();
     void checkDiscordLink(std::string token);
@@ -21,6 +24,12 @@ protected:
     void endCreateFlow();
 
     cue::ListNode* m_list = nullptr;
+    std::vector<api::TutorialInfo> m_tutorials;
+    size_t m_page = 0;
+    size_t m_totalPages = 1;
+    Button* m_prevPageBtn = nullptr;
+    Button* m_nextPageBtn = nullptr;
+    Label* m_pageLabel = nullptr;
     LoadingSpinner* m_spinner = nullptr;
     Label* m_statusLabel = nullptr;
     async::TaskHolder<web::WebResponse> m_listener;

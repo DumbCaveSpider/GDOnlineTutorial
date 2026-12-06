@@ -33,14 +33,23 @@ bool CreateTutorialPopup::init(std::string token, std::function<void()> onSubmit
     m_emoteBtn = Button::createWithNode(CCNode::create(), [this](auto) {
         m_emotePicker = EmotePickerPopup::togglePicker(m_emotePicker, this, m_emoteBtn);
     });
-    m_mainLayer->addChildAtPosition(m_emoteBtn, Anchor::TopLeft, {40.f, -60.f}, false);
+    m_emoteBtn->setScale(0.8f);
+    m_mainLayer->addChildAtPosition(m_emoteBtn, Anchor::TopRight, {-150.f, -60.f}, false);
     this->updateEmoteButton();
 
+    // preview
+    auto previewBtn = Button::createWithNode(ButtonSprite::create("Preview", "goldFont.fnt", "GJ_button_03.png", 1.f), [this](auto) {
+        this->onPreview();
+    });
+    previewBtn->setScale(0.8f);
+    m_mainLayer->addChildAtPosition(previewBtn, Anchor::TopRight, {-70.f, -60.f}, false);
+
     // title
-    m_titleInput = TextInput::create(300.f, "Tutorial Title", "bigFont.fnt");
+    m_titleInput = TextInput::create(220.f, "Tutorial Title", "bigFont.fnt");
     m_titleInput->setCommonFilter(CommonFilter::Any);
+    m_titleInput->setDisplayEmojis(true);
     m_titleInput->setMaxCharCount(MAX_TITLE);
-    m_mainLayer->addChildAtPosition(m_titleInput, Anchor::Top, {25.f, -60.f}, false);
+    m_mainLayer->addChildAtPosition(m_titleInput, Anchor::Top, {-80.f, -60.f}, false);
 
     // description
     m_descInput = TextInput::createMultiline({380.f, 40.f}, "Description", "chatFont.fnt");
@@ -48,55 +57,53 @@ bool CreateTutorialPopup::init(std::string token, std::function<void()> onSubmit
     m_descInput->setMaxCharCount(MAX_DESC);
     m_mainLayer->addChildAtPosition(m_descInput, Anchor::Top, {0.f, -105.f}, false);
 
-    // page navigation
-    m_pageLabel = Label::create("", "goldFont.fnt");
-    m_pageLabel->setScale(0.5f);
-    m_mainLayer->addChildAtPosition(m_pageLabel, Anchor::Center, {0.f, 3.f}, false);
-
     auto prevSpr = CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png");
-    prevSpr->setScale(0.45f);
+    prevSpr->setScale(0.7f);
     m_prevBtn = Button::createWithNode(prevSpr, [this](auto) {
         if (m_page > 0) this->showPage(m_page - 1);
     });
-    m_mainLayer->addChildAtPosition(m_prevBtn, Anchor::Center, {-60.f, 3.f}, false);
+    m_mainLayer->addChildAtPosition(m_prevBtn, Anchor::Left, {20.f, -40.f}, false);
 
     auto nextSpr = CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png");
-    nextSpr->setScale(0.45f);
+    nextSpr->setScale(0.7f);
     nextSpr->setFlipX(true);
     m_nextBtn = Button::createWithNode(nextSpr, [this](auto) {
         this->showPage(m_page + 1);
     });
-    m_mainLayer->addChildAtPosition(m_nextBtn, Anchor::Center, {60.f, 3.f}, false);
+    m_mainLayer->addChildAtPosition(m_nextBtn, Anchor::Right, {-20.f, -40.f}, false);
 
+    auto addBtn = Button::createWithLabel("+", "bigFont.fnt", [this](auto) {
+        this->onAddPage();
+    });
+    addBtn->setColor({0, 255, 0});
+    m_mainLayer->addChildAtPosition(addBtn, Anchor::Right, {-20.f, -70.f}, false);
+    auto removeBtn = Button::createWithLabel("-", "bigFont.fnt", [this](auto) {
+        this->onRemovePage();
+    });
+    removeBtn->setColor({ 255, 0, 0 });
+    m_mainLayer->addChildAtPosition(removeBtn, Anchor::Left, {20.f, -70.f}, false);
     // page content (markdown)
-    m_pageInput = TextInput::createMultiline({380.f, 85.f}, "Page content (markdown)", "chatFont.fnt");
+    m_pageInput = TextInput::createMultiline({350.f, 85.f}, "Page content (Markdown Support)", "chatFont.fnt");
     m_pageInput->setCommonFilter(CommonFilter::Any);
     m_pageInput->setMaxCharCount(MAX_PAGE_SIZE);
     m_pageInput->setCallback([this](std::string const& text) {
         if (m_page < m_pages.size()) m_pages[m_page] = text;
     });
-    m_mainLayer->addChildAtPosition(m_pageInput, Anchor::Center, {0.f, -50.f}, false);
+    m_mainLayer->addChildAtPosition(m_pageInput, Anchor::Center, {0.f, -40.f}, false);
+
+    // page navigation
+    m_pageLabel = Label::create("", "goldFont.fnt");
+    m_pageLabel->setScale(0.5f);
+    m_mainLayer->addChildAtPosition(m_pageLabel, Anchor::Bottom, {0.f, 50.f}, false);
 
     // add/remove page, preview, submit
     auto menu = CCMenu::create();
     menu->setContentSize({400.f, 30.f});
     menu->setLayout(RowLayout::create()->setGap(8.f));
 
-    auto addBtn = Button::createWithNode(ButtonSprite::create("Add Page", "goldFont.fnt", "GJ_button_01.png", .6f), [this](auto) {
-        this->onAddPage();
-    });
-    auto removeBtn = Button::createWithNode(ButtonSprite::create("Remove Page", "goldFont.fnt", "GJ_button_06.png", .6f), [this](auto) {
-        this->onRemovePage();
-    });
-    auto previewBtn = Button::createWithNode(ButtonSprite::create("Preview", "goldFont.fnt", "GJ_button_02.png", .6f), [this](auto) {
-        this->onPreview();
-    });
-    m_submitBtn = Button::createWithNode(ButtonSprite::create("Submit", "goldFont.fnt", "GJ_button_03.png", .6f), [this](auto) {
+    m_submitBtn = Button::createWithNode(ButtonSprite::create("Submit", "goldFont.fnt", "GJ_button_01.png", 1.f), [this](auto) {
         this->onSubmit();
     });
-    menu->addChild(addBtn);
-    menu->addChild(removeBtn);
-    menu->addChild(previewBtn);
     menu->addChild(m_submitBtn);
     menu->updateLayout();
     m_mainLayer->addChildAtPosition(menu, Anchor::Bottom, {0.f, 22.f}, false);
@@ -106,20 +113,26 @@ bool CreateTutorialPopup::init(std::string token, std::function<void()> onSubmit
 }
 
 void CreateTutorialPopup::updateEmoteButton() {
-    CCNode* display = nullptr;
-    if (!m_emote.empty()) {
-        if (auto spr = EmoteSprite::createWithName(m_emote)) {
-            spr->fitToHeight(30.f, 1.5f);
-            display = spr;
-        }
-    }
-    if (!display) display = CCSprite::createWithSpriteFrameName("particle_53_001.png");
-    m_emoteBtn->setDisplayNode(display);
+    auto emote = api::createEmoteSprite(m_emote.empty() ? "particle:53" : m_emote);
+    if (!emote) emote = api::createEmoteSprite("particle:53");
+    CCNode* top = emote;
+    if (emote)
+        emote->fitToHeight(22.f, 1.f);  // fit inside the circle
+    else
+        top = CCSprite::createWithSpriteFrameName("d_qmark_01_001.png");
+
+    auto circle = CircleButtonSprite::create(top, CircleBaseColor::Gray, CircleBaseSize::Medium);
+    m_emoteBtn->setDisplayNode(circle);
 }
 
 void CreateTutorialPopup::emotePicked(EmotePickerPopup*, EmoteDef const* def) {
-    if (!def || !def->m_name) return;
-    m_emote = def->m_name;
+    if (!def) return;
+    if (def->m_name && *def->m_name) {
+        m_emote = def->m_name;
+    } else {
+        m_emote = fmt::format("particle:{}", def->m_particleIndex);
+    }
+    log::debug("Picked emote: {}", m_emote);
     this->updateEmoteButton();
 }
 
