@@ -27,13 +27,19 @@ bool ImprovedTutorialPopup::init() {
     m_mainLayer->addChildAtPosition(m_list, Anchor::Center, {0.f, -10.f}, false);
 
     auto scrollBar = Scrollbar::create(m_list->getScrollLayer());
-    m_mainLayer->addChildAtPosition(scrollBar, Anchor::Right, {-30.f, -10.f}, false);\
+    m_mainLayer->addChildAtPosition(scrollBar, Anchor::Right, {-30.f, -10.f}, false);
 
     auto infoBtn = InfoAlertButton::create(
         "Online Tutorial Info",
         "You can find user-created tutorials for Geometry Dash here! You can find guides, tutorials and many more!",
         0.9f);
     m_buttonMenu->addChildAtPosition(infoBtn, Anchor::TopRight, {-20.f, -20.f}, false);
+
+    // add tutorial
+    auto addBtn = Button::createWithSpriteFrameName("GJ_plusBtn_001.png", [=](auto) {
+        //todo: add user adding tutorial popup with preview and such cuz im nice
+    });
+    m_buttonMenu->addChildAtPosition(addBtn, Anchor::BottomRight, CCPointZero, false);
 
     // vanilla tutorial cell
     auto cell = TutorialCell::create(CCSprite::createWithSpriteFrameName("particle_213_001.png"), "How To Play", "Original tutorial by RobTop Games. Teaches the outdated basics of the game.", [=]() {

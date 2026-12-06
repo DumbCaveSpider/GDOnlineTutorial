@@ -37,7 +37,7 @@ bool TutorialCell::init(CCSprite* icon, std::string title, std::string descripti
     // title
     auto label = Label::createRich(title, "bigFont.fnt");
     label->setAnchorPoint({0.f, 0.5f});
-    label->setScale(0.75f);
+    label->setLimitLabelWidth(250.f, 0.75f, 0.3f);
     this->addChildAtPosition(label, Anchor::TopLeft, {hasIcon ? 45.f : 10.f, -15.f}, false);
 
     // description
