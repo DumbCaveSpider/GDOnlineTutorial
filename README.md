@@ -6,7 +6,7 @@ Player-made and Online Guides to help you learn the game.
 
 ## About
 
-This mod replaces the old Tutorial Popup with the "Online Guide" button in the Options menu with a new and improved version.
+This mod replaces the old "How To Play" with the "Online Guide" button in the Options menu with a new and improved version.
 
 The new popup provides a more comprehensive and interactive tutorial experience for players, guiding them through the basics of the game. This ranges from 2.2 features, gameplay, level editor and more.
 

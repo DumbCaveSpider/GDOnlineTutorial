@@ -56,7 +56,7 @@ bool CreateTutorialPopup::init(CreateTutorialMode mode, std::string token, std::
     this->updateEmoteButton();
 
     // preview
-    auto previewBtn = Button::createWithNode(ButtonSprite::create("Preview", "bigFont.fnt", "GJ_button_03.png", 1.f), [this](auto) {
+    auto previewBtn = Button::createWithNode(ButtonSprite::create("Preview", "goldFont.fnt", "GJ_button_03.png", 1.f), [this](auto) {
         this->onPreview();
     });
     previewBtn->setScale(0.8f);
@@ -121,7 +121,7 @@ bool CreateTutorialPopup::init(CreateTutorialMode mode, std::string token, std::
     menu->setContentSize({400.f, 30.f});
     menu->setLayout(RowLayout::create()->setGap(8.f));
 
-    m_submitBtn = Button::createWithNode(ButtonSprite::create(editing ? "Save" : "Submit", "bigFont.fnt", "GJ_button_01.png", 1.f), [this](auto) {
+    m_submitBtn = Button::createWithNode(ButtonSprite::create(editing ? "Save" : "Submit", "goldFont.fnt", "GJ_button_01.png", 1.f), [this](auto) {
         this->onSubmit();
     });
     menu->addChild(m_submitBtn);

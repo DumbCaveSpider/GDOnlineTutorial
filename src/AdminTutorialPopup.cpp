@@ -69,7 +69,7 @@ bool AdminTutorialPopup::init() {
 
 void AdminTutorialPopup::updateTabButtons() {
     auto make = [](char const* text, bool selected) {
-        auto spr = ButtonSprite::create(text, 70.f, true, "bigFont.fnt", selected ? "GJ_button_02.png" : "GJ_button_04.png", 0.f, .6f);
+        auto spr = ButtonSprite::create(text, "bigFont.fnt", selected ? "GJ_button_02.png" : "GJ_button_04.png", .6f);
         return spr;
     };
     m_publicTabBtn->setDisplayNode(make("Public", m_tab == Tab::Public));
