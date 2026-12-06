@@ -33,7 +33,10 @@ bool SortGuidePopup::init(GuideSort current, std::function<void(GuideSort)> onSe
     this->setTitle("Sort Guides");
     addSideArt(m_mainLayer, SideArt::All, SideArtStyle::PopupGold, false);
 
-    struct Option { GuideSort sort; char const* name; };
+    struct Option {
+        GuideSort sort;
+        char const* name;
+    };
     std::vector<Option> left = {
         {GuideSort::Recent, "Recent"},
         {GuideSort::Oldest, "Oldest"},
@@ -76,7 +79,7 @@ bool SortGuidePopup::init(GuideSort current, std::function<void(GuideSort)> onSe
     };
     addColumn(left, 0.f);
     addColumn(right, colW);
-    
+
     // hacky way to center the menu
     m_mainLayer->addChildAtPosition(menu, Anchor::Center, {-colW + 15.f, -rowH * 3.f - 10.f}, false);
     return true;

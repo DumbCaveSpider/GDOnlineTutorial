@@ -3,7 +3,6 @@
 
 using namespace geode::prelude;
 
-/// Row of 5 stars (filled up to the rounded rating) with an optional "(N)" rating counter on the right.
 class GuideRating : public CCNode {
 public:
     static GuideRating* create(float rating, int ratingCount, bool showCount = true);

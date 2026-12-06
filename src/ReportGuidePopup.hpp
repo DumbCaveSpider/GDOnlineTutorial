@@ -3,8 +3,6 @@
 
 using namespace geode::prelude;
 
-/// Lets the player report a guide that breaks the rules. The report is sent to the server,
-/// which stores it and forwards it to the moderators.
 class ReportGuidePopup : public Popup {
 protected:
     int m_guideId = 0;

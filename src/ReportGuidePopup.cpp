@@ -92,7 +92,6 @@ void ReportGuidePopup::finish(bool ok, std::string const& error) {
         m_process->setFailure(error);
         return;
     }
-    // success: the process popup stays open with the message, and the report popup closes behind it
     m_process->setSuccess("Report submitted. Thank you!");
     m_submitBtn->setEnabled(false);
     this->onClose(nullptr);

@@ -3,7 +3,6 @@
 
 using namespace geode::prelude;
 
-/// Lets the player pick 1-5 stars for a guide and submit it once.
 class RatingGuidePopup : public Popup {
 protected:
     int m_guideId = 0;
@@ -22,7 +21,6 @@ protected:
     void finishSubmit(bool ok, std::string const& error = "");
 
 public:
-    /// @param onRated called with the submitted star count after a successful submit
     static RatingGuidePopup* create(int guideId, std::string const& title, std::function<void(int)> onRated = nullptr);
     static bool hasRated(int guideId);
 };

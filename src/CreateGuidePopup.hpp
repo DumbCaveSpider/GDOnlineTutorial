@@ -48,11 +48,7 @@ protected:
     void emotePickerClosed(EmotePickerPopup* picker) override;
 
 public:
-    /// @param token Argon token, already validated by the server's /auth endpoint
-    /// @param onSubmitted Called after a successful upload (e.g. to refresh the list)
     static CreateGuidePopup* create(std::string token, std::function<void()> onSubmitted = nullptr);
-    /// Opens the editor pre-filled with an existing guide; saving calls /editGuide.
-    /// @param backToPending true when the editor is the owner (not an admin): the server puts the guide back into review
     static CreateGuidePopup* createEdit(std::string token, api::Guide const& guide, std::function<void()> onSaved = nullptr, bool backToPending = false);
     void onClose(CCObject* sender) override;
 };

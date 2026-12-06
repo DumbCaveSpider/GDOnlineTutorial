@@ -17,10 +17,8 @@ enum class GuideSort {
     NoStars,
 };
 
-/// Value sent to the server as ?sort=
 char const* guideSortQuery(GuideSort sort);
 
-/// Radio list of sort options: ordering on the left column, star filters on the right.
 class SortGuidePopup : public Popup {
 protected:
     GuideSort m_selected = GuideSort::Recent;
