@@ -5,14 +5,14 @@
 
 using namespace geode::prelude;
 
-enum class CreateTutorialMode {
+enum class CreateGuideMode {
     Create,  // POST /uploadTutorial
     Edit,    // POST /editTutorial?id=N
 };
 
-class CreateTutorialPopup : public Popup, public EmotePickerDelegate {
+class CreateGuidePopup : public Popup, public EmotePickerDelegate {
 protected:
-    CreateTutorialMode m_mode = CreateTutorialMode::Create;
+    CreateGuideMode m_mode = CreateGuideMode::Create;
     int m_editId = 0;
     bool m_backToPending = false;  // Edit mode: saving re-submits for review
     std::string m_token;
@@ -34,7 +34,7 @@ protected:
     async::TaskHolder<web::WebResponse> m_submitListener;
     bool m_forceClose = false;
 
-    bool init(CreateTutorialMode mode, std::string token, std::function<void()> onSubmitted, api::Tutorial const* existing);
+    bool init(CreateGuideMode mode, std::string token, std::function<void()> onSubmitted, api::Guide const* existing);
     void updateEmoteButton();
     void showPage(size_t index);
     void onAddPage();
@@ -50,9 +50,9 @@ protected:
 public:
     /// @param token Argon token, already validated by the server's /auth endpoint
     /// @param onSubmitted Called after a successful upload (e.g. to refresh the list)
-    static CreateTutorialPopup* create(std::string token, std::function<void()> onSubmitted = nullptr);
-    /// Opens the editor pre-filled with an existing tutorial; saving calls /editTutorial.
-    /// @param backToPending true when the editor is the owner (not an admin): the server puts the tutorial back into review
-    static CreateTutorialPopup* createEdit(std::string token, api::Tutorial const& tutorial, std::function<void()> onSaved = nullptr, bool backToPending = false);
+    static CreateGuidePopup* create(std::string token, std::function<void()> onSubmitted = nullptr);
+    /// Opens the editor pre-filled with an existing guide; saving calls /editTutorial.
+    /// @param backToPending true when the editor is the owner (not an admin): the server puts the guide back into review
+    static CreateGuidePopup* createEdit(std::string token, api::Guide const& guide, std::function<void()> onSaved = nullptr, bool backToPending = false);
     void onClose(CCObject* sender) override;
 };

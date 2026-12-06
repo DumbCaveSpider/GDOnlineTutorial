@@ -6,13 +6,13 @@
 
 using namespace geode::prelude;
 
-class AdminTutorialPopup : public Popup {
+class AdminGuidePopup : public Popup {
 protected:
     enum class Tab { Public, Pending };
 
     Tab m_tab = Tab::Public;
     std::string m_token;  // Argon token, needed for the pending list and moderation actions
-    std::vector<api::TutorialInfo> m_tutorials;
+    std::vector<api::GuideInfo> m_guides;
     size_t m_page = 0;
     size_t m_totalPages = 1;
 
@@ -36,13 +36,13 @@ protected:
     void onLoaded(web::WebResponse const& res);
     void showError(std::string const& message);
     void rebuildList();
-    /// Loads the full tutorial (with pages) and opens CreateTutorialPopup in Edit mode.
+    /// Loads the full guide (with pages) and opens CreateGuidePopup in Edit mode.
     void openEditor(int id);
     /// Runs `then` with a valid Argon token (cached after the first login).
     void withToken(std::function<void()> then);
     /// Confirms, then sends an authenticated moderation request and reloads the page.
-    void moderate(api::TutorialInfo const& info, std::string verb, std::string method, std::string endpoint, std::string doneMessage);
+    void moderate(api::GuideInfo const& info, std::string verb, std::string method, std::string endpoint, std::string doneMessage);
 
 public:
-    static AdminTutorialPopup* create();
+    static AdminGuidePopup* create();
 };

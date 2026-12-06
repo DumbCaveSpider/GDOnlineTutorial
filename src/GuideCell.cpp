@@ -1,12 +1,12 @@
 #include <Geode/Geode.hpp>
-#include "TutorialCell.hpp"
+#include "GuideCell.hpp"
 #include "Api.hpp"
 #include "GuideRating.hpp"
 
 using namespace geode::prelude;
 
-TutorialCell* TutorialCell::create(TutorialCellState state, CCSprite* icon, std::string title, std::string description, std::string username, int accountId, TutorialCellCallbacks callbacks, float rating) {
-    auto ret = new TutorialCell();
+GuideCell* GuideCell::create(GuideCellState state, CCSprite* icon, std::string title, std::string description, std::string username, int accountId, GuideCellCallbacks callbacks, float rating) {
+    auto ret = new GuideCell();
     if (ret && ret->init(state, icon, std::move(title), std::move(description), std::move(username), accountId, std::move(callbacks), rating)) {
         ret->autorelease();
         return ret;
@@ -15,7 +15,7 @@ TutorialCell* TutorialCell::create(TutorialCellState state, CCSprite* icon, std:
     return nullptr;
 }
 
-bool TutorialCell::init(TutorialCellState state, CCSprite* icon, std::string title, std::string description, std::string username, int accountId, TutorialCellCallbacks callbacks, float rating) {
+bool GuideCell::init(GuideCellState state, CCSprite* icon, std::string title, std::string description, std::string username, int accountId, GuideCellCallbacks callbacks, float rating) {
     if (!CCLayer::init()) return false;
     this->setContentSize({350.f, 90.f});
 
@@ -83,14 +83,14 @@ bool TutorialCell::init(TutorialCellState state, CCSprite* icon, std::string tit
     };
 
     switch (state) {
-        case TutorialCellState::Public:
+        case GuideCellState::Public:
             makeBtn("View", "GJ_button_01.png", callbacks.onView);
             break;
-        case TutorialCellState::Admin:
+        case GuideCellState::Admin:
             makeBtn("Delete", "GJ_button_06.png", callbacks.onDelete);
             makeBtn("Edit", "GJ_button_01.png", callbacks.onEdit);
             break;
-        case TutorialCellState::Pending:
+        case GuideCellState::Pending:
             makeBtn("Approve", "GJ_button_02.png", callbacks.onApprove);
             makeBtn("Reject", "GJ_button_06.png", callbacks.onReject);
             makeBtn("View", "GJ_button_01.png", callbacks.onView);
@@ -99,7 +99,7 @@ bool TutorialCell::init(TutorialCellState state, CCSprite* icon, std::string tit
     btnMenu->updateLayout();
 
     // star rating, public cells only; a negative rating means "unrated / don't show"
-    if (state == TutorialCellState::Public && rating >= 0.f) {
+    if (state == GuideCellState::Public && rating >= 0.f) {
         auto stars = GuideRating::create(rating, 0, false);
         stars->setScale(0.6f);
         stars->setAnchorPoint({1.f, 0.5f});

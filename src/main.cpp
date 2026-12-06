@@ -1,7 +1,7 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/OptionsLayer.hpp>
 #include <Geode/modify/EditLevelLayer.hpp>
-#include "ImprovedTutorialPopup.hpp"
+#include "ImprovedGuidePopup.hpp"
 using namespace geode::prelude;
 
 class $modify(HookOptionsLayer, OptionsLayer) {
@@ -17,7 +17,7 @@ class $modify(HookOptionsLayer, OptionsLayer) {
         label->setScale(0.8f);
     }
     void onHelp(CCObject* sender) {
-        ImprovedTutorialPopup::create()->show();
+        ImprovedGuidePopup::create()->show();
     }
 };
 
@@ -28,7 +28,7 @@ class $modify(HookEditLevelLayer, EditLevelLayer) {
         auto folderMenu = typeinfo_cast<CCMenu*>(this->getChildByIDRecursive("folder-menu"));
         if (!folderMenu) return true;
         auto guideBtn = Button::createWithSpriteFrameName("sideBtn_quests_001.png", [this](auto) {
-            ImprovedTutorialPopup::create()->show();
+            ImprovedGuidePopup::create()->show();
         });
         folderMenu->addChild(guideBtn);
         folderMenu->updateLayout();

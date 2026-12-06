@@ -4,13 +4,13 @@
 
 static std::string ratedKey(int id) { return fmt::format("rated-{}", id); }
 
-bool RatingGuidePopup::hasRated(int tutorialId) {
-    return Mod::get()->getSavedValue<bool>(ratedKey(tutorialId), false);
+bool RatingGuidePopup::hasRated(int guideId) {
+    return Mod::get()->getSavedValue<bool>(ratedKey(guideId), false);
 }
 
-RatingGuidePopup* RatingGuidePopup::create(int tutorialId, std::string const& title, std::function<void(int)> onRated) {
+RatingGuidePopup* RatingGuidePopup::create(int guideId, std::string const& title, std::function<void(int)> onRated) {
     auto ret = new RatingGuidePopup();
-    if (ret && ret->init(tutorialId, title, std::move(onRated))) {
+    if (ret && ret->init(guideId, title, std::move(onRated))) {
         ret->autorelease();
         return ret;
     }
@@ -18,11 +18,11 @@ RatingGuidePopup* RatingGuidePopup::create(int tutorialId, std::string const& ti
     return nullptr;
 }
 
-bool RatingGuidePopup::init(int tutorialId, std::string const& title, std::function<void(int)> onRated) {
+bool RatingGuidePopup::init(int guideId, std::string const& title, std::function<void(int)> onRated) {
     if (!Popup::init(300.f, 160.f)) return false;
-    m_tutorialId = tutorialId;
+    m_guideId = guideId;
     m_onRated = std::move(onRated);
-    m_submitted = hasRated(tutorialId);
+    m_submitted = hasRated(guideId);
 
     this->setTitle(title.empty() ? "Rate Guide" : title);
     m_title->setFont("bigFont.fnt");
@@ -86,7 +86,7 @@ void RatingGuidePopup::onSubmit() {
 
         auto req = web::WebRequest();
         req.header("Authorization", "Bearer " + res.unwrap());
-        req.bodyJSON(matjson::makeObject({{"id", m_tutorialId}, {"rating", m_selected}}));
+        req.bodyJSON(matjson::makeObject({{"id", m_guideId}, {"rating", m_selected}}));
         m_submitTask.spawn(req.post(api::baseUrl() + "/rateTutorial"), [this](web::WebResponse res) {
             if (!res.ok()) {
                 auto err = res.json().andThen([](auto j) { return j["error"].asString(); }).unwrapOr(fmt::format("HTTP {}", res.code()));
@@ -104,7 +104,7 @@ void RatingGuidePopup::finishSubmit(bool ok, std::string const& error) {
     }
 
     m_submitted = true;
-    Mod::get()->setSavedValue(ratedKey(m_tutorialId), true);
+    Mod::get()->setSavedValue(ratedKey(m_guideId), true);
     for (auto btn : m_starBtns) btn->setEnabled(false);
     m_submitBtn->setEnabled(false);
     //if (auto spr = typeinfo_cast<ButtonSprite*>(m_submitBtn->getDisplayNode())) spr->setString("Rated");

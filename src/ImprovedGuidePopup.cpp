@@ -1,8 +1,8 @@
-#include "ImprovedTutorialPopup.hpp"
-#include "TutorialCell.hpp"
-#include "CustomTutorialPopup.hpp"
-#include "CreateTutorialPopup.hpp"
-#include "AdminTutorialPopup.hpp"
+#include "ImprovedGuidePopup.hpp"
+#include "GuideCell.hpp"
+#include "CustomGuidePopup.hpp"
+#include "CreateGuidePopup.hpp"
+#include "AdminGuidePopup.hpp"
 #include "Api.hpp"
 #include <cue/Colors.hpp>
 #include <cue/ListBorder.hpp>
@@ -12,8 +12,8 @@ using namespace geode::prelude;
 
 static constexpr auto ARGON_TIMEOUT = asp::Duration::fromSecs(180);
 
-ImprovedTutorialPopup* ImprovedTutorialPopup::create() {
-    auto ret = new ImprovedTutorialPopup();
+ImprovedGuidePopup* ImprovedGuidePopup::create() {
+    auto ret = new ImprovedGuidePopup();
     if (ret && ret->init()) {
         ret->autorelease();
         return ret;
@@ -22,7 +22,7 @@ ImprovedTutorialPopup* ImprovedTutorialPopup::create() {
     return nullptr;
 }
 
-bool ImprovedTutorialPopup::init() {
+bool ImprovedGuidePopup::init() {
     if (!Popup::init(420.f, 260.f, "GJ_square02.png")) return false;
 
     this->setTitle("Online Guide");
@@ -36,14 +36,25 @@ bool ImprovedTutorialPopup::init() {
     auto scrollBar = Scrollbar::create(m_list->getScrollLayer());
     m_mainLayer->addChildAtPosition(scrollBar, Anchor::Right, {-30.f, -10.f}, false);
 
+    auto sortBtn = Button::createWithNode(EditorButtonSprite::createWithSpriteFrameName("GJ_sortIcon_001.png", 1.f, EditorBaseColor::Gray), [this](auto) {
+        auto popup = SortGuidePopup::create(m_sort, [self = Ref(this)](GuideSort sort) {
+            self->m_sort = sort;
+            self->m_page = 0;
+            self->fetchGuides();
+        });
+        if (popup) popup->show();
+    });
+    sortBtn->setScale(0.7f);
+    m_buttonMenu->addChildAtPosition(sortBtn, Anchor::TopLeft, {19.f, -60.f}, false);
+
     auto infoBtn = InfoAlertButton::create(
         "Online Guide Info",
-        "You can find user-created tutorials for Geometry Dash here! You can find guides, tutorials and many more!",
+        "You can find user-created guides for Geometry Dash here! You can find guides, guides and many more!",
         0.9f);
     m_buttonMenu->addChildAtPosition(infoBtn, Anchor::TopRight, {-20.f, -20.f}, false);
 
-    auto adminBtn = Button::createWithNode(CCSprite::createWithSpriteFrameName("GJ_hammerIcon_001.png"), [](auto) {
-        if (auto popup = AdminTutorialPopup::create()) popup->show();
+    auto adminBtn = Button::createWithNode(EditorButtonSprite::createWithSpriteFrameName("GJ_hammerIcon_001.png", 1.f, EditorBaseColor::Gray), [](auto) {
+        if (auto popup = AdminGuidePopup::create()) popup->show();
     });
     adminBtn->setScale(0.8f);
     adminBtn->setVisible(false);  // only for roles 3-5
@@ -52,21 +63,21 @@ bool ImprovedTutorialPopup::init() {
         adminBtn->setVisible(api::isAdminRole(role));
     });
 
-    // add tutorial
+    // add guide
     auto addBtn = Button::createWithSpriteFrameName("GJ_plusBtn_001.png", [this](auto) {
         this->startCreateFlow();
     });
     m_buttonMenu->addChildAtPosition(addBtn, Anchor::BottomRight, CCPointZero, false);
 
     auto refreshBtn = Button::createWithSpriteFrameName("GJ_updateBtn_001.png", [this](auto) {
-        this->fetchTutorials();
+        this->fetchGuides();
     });
     m_buttonMenu->addChildAtPosition(refreshBtn, Anchor::BottomLeft, CCPointZero, false);
 
     m_spinner = LoadingSpinner::create(60.f);
     m_mainLayer->addChildAtPosition(m_spinner, Anchor::Center, CCPointZero, false);
 
-    m_statusLabel = Label::create("Failed to load tutorials", "bigFont.fnt");
+    m_statusLabel = Label::create("Failed to load guides", "bigFont.fnt");
     m_statusLabel->setScale(0.4f);
     m_statusLabel->setVisible(false);
     m_mainLayer->addChildAtPosition(m_statusLabel, Anchor::Center, {0.f, -40.f}, false);
@@ -89,42 +100,42 @@ bool ImprovedTutorialPopup::init() {
     m_pageLabel->setScale(0.45f);
     m_mainLayer->addChildAtPosition(m_pageLabel, Anchor::Bottom, {0.f, -10.f}, false);
 
-    this->fetchTutorials();
+    this->fetchGuides();
 
     return true;
 }
 
-void ImprovedTutorialPopup::showPage(size_t page) {
+void ImprovedGuidePopup::showPage(size_t page) {
     // pages come from the server; the request result calls displayPage()
     m_page = page;
-    this->fetchTutorials();
+    this->fetchGuides();
 }
 
-void ImprovedTutorialPopup::displayPage() {
+void ImprovedGuidePopup::displayPage() {
     m_list->clear();
 
-    // vanilla tutorial cell, pinned to the first page
+    // vanilla guide cell, pinned to the first page
     if (m_page == 0) {
-        auto cell = TutorialCell::create(TutorialCellState::Public, CCSprite::createWithSpriteFrameName("particle_213_001.png"), "How To Play", "Original tutorial by RobTop Games. Teaches the outdated basics of the game.", "RobTop", 71, {
-            .onView = [] { TutorialLayer::create()->show(); },
-        });
+        auto cell = GuideCell::create(GuideCellState::Public, CCSprite::createWithSpriteFrameName("particle_213_001.png"), "How To Play", "Original guide by RobTop Games. Teaches the outdated basics of the game.", "RobTop", 71, {
+                                                                                                                                                                                                                                                 .onView = [] { TutorialLayer::create()->show(); },
+                                                                                                                                                                                                                                             });
         m_list->addCell(cell);
     }
 
-    for (auto const& tutorial : m_tutorials) {
-        int id = tutorial.id;
-        CCSprite* icon = api::createEmoteSprite(tutorial.emote);
-        auto cell = TutorialCell::create(
-            TutorialCellState::Public,
+    for (auto const& guide : m_guides) {
+        int id = guide.id;
+        CCSprite* icon = api::createEmoteSprite(guide.emote);
+        auto cell = GuideCell::create(
+            GuideCellState::Public,
             icon,
-            tutorial.title,
-            tutorial.description,
-            tutorial.username,
-            tutorial.accountId,
+            guide.title,
+            guide.description,
+            guide.username,
+            guide.accountId,
             {.onView = [id] {
-                if (auto popup = CustomTutorialPopup::create(id)) popup->show();
+                if (auto popup = CustomGuidePopup::create(id)) popup->show();
             }},
-            tutorial.rating);
+            guide.rating);
         m_list->addCell(cell);
     }
 
@@ -136,24 +147,24 @@ void ImprovedTutorialPopup::displayPage() {
     m_nextPageBtn->setVisible(m_page + 1 < m_totalPages);
 }
 
-void ImprovedTutorialPopup::fetchTutorials() {
+void ImprovedGuidePopup::fetchGuides() {
     m_prevPageBtn->setVisible(false);
     m_nextPageBtn->setVisible(false);
     m_spinner->setVisible(true);
     m_statusLabel->setVisible(false);
-    auto url = fmt::format("{}/getTutorials?page={}", api::baseUrl(), m_page);
+    auto url = fmt::format("{}/getTutorials?page={}&sort={}", api::baseUrl(), m_page, guideSortQuery(m_sort));
     m_listener.spawn(web::WebRequest().get(url), [this](web::WebResponse res) {
-        this->onTutorialsLoaded(res);
+        this->onGuidesLoaded(res);
     });
 }
 
-void ImprovedTutorialPopup::onTutorialsLoaded(web::WebResponse const& res) {
+void ImprovedGuidePopup::onGuidesLoaded(web::WebResponse const& res) {
     m_spinner->setVisible(false);
 
-    auto result = api::parseTutorialList(res);
+    auto result = api::parseGuideList(res);
     if (!result) {
-        log::error("Failed to load tutorials: {}", result.unwrapErr());
-        m_tutorials.clear();
+        log::error("Failed to load guides: {}", result.unwrapErr());
+        m_guides.clear();
         m_totalPages = std::max<size_t>(m_totalPages, 1);
         this->displayPage();
         m_statusLabel->setVisible(true);
@@ -162,14 +173,14 @@ void ImprovedTutorialPopup::onTutorialsLoaded(web::WebResponse const& res) {
 
     auto page = std::move(result).unwrap();
     m_totalPages = static_cast<size_t>(page.totalPages);
-    if (page.tutorials.empty() && m_page > 0 && m_page >= m_totalPages) {
+    if (page.guides.empty() && m_page > 0 && m_page >= m_totalPages) {
         return this->showPage(m_totalPages - 1);
     }
-    m_tutorials = std::move(page.tutorials);
+    m_guides = std::move(page.guides);
     this->displayPage();
 }
 
-void ImprovedTutorialPopup::startCreateFlow() {
+void ImprovedGuidePopup::startCreateFlow() {
     if (m_authProcess) return;  // already running
 
     auto process = ProcessPopup::create("Authenticating with <cy>Argon</c>...");
@@ -196,7 +207,7 @@ void ImprovedTutorialPopup::startCreateFlow() {
     });
 }
 
-void ImprovedTutorialPopup::checkDiscordLink(std::string token) {
+void ImprovedGuidePopup::checkDiscordLink(std::string token) {
     if (m_authProcess) m_authProcess->updateMessage("Checking <cb>Discord</c> link...");
 
     m_linkTask.spawn(arc::timeout(ARGON_TIMEOUT, argon::discord::getLinkState()),
@@ -210,7 +221,7 @@ void ImprovedTutorialPopup::checkDiscordLink(std::string token) {
                 this->failCreateFlow("Your account is not linked to Discord.");
                 createQuickPopup(
                     "Link Discord",
-                    "You need to link your <cb>Discord</c> account to <cy>Argon</c> before creating tutorials. Open the account page now?",
+                    "You need to link your <cb>Discord</c> account to <cy>Argon</c> before creating guides. Open the account page now?",
                     "Cancel",
                     "Open",
                     [](auto, bool open) {
@@ -222,7 +233,7 @@ void ImprovedTutorialPopup::checkDiscordLink(std::string token) {
         });
 }
 
-void ImprovedTutorialPopup::registerWithServer(std::string token) {
+void ImprovedGuidePopup::registerWithServer(std::string token) {
     if (m_authProcess) m_authProcess->updateMessage("Logging in...");
 
     auto req = web::WebRequest();
@@ -235,20 +246,20 @@ void ImprovedTutorialPopup::registerWithServer(std::string token) {
         if (m_authProcess) m_authProcess->setSuccess("Logged in!");
         this->endCreateFlow();  // closes the process popup
 
-        if (auto popup = CreateTutorialPopup::create(token, [self = Ref(this)]() { self->showPage(0); })) {
+        if (auto popup = CreateGuidePopup::create(token, [self = Ref(this)]() { self->showPage(0); })) {
             popup->show();
         }
     });
 }
 
-void ImprovedTutorialPopup::failCreateFlow(std::string message) {
+void ImprovedGuidePopup::failCreateFlow(std::string message) {
     if (m_authProcess)
         m_authProcess->setFailure(std::move(message));
     else
         FLAlertLayer::create("Error", message, "OK")->show();
 }
 
-void ImprovedTutorialPopup::endCreateFlow() {
+void ImprovedGuidePopup::endCreateFlow() {
     if (m_authProcess) {
         auto p = m_authProcess;
         m_authProcess = nullptr;

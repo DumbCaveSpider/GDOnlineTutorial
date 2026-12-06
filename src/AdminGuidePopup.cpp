@@ -1,7 +1,7 @@
-#include "AdminTutorialPopup.hpp"
-#include "CustomTutorialPopup.hpp"
-#include "TutorialCell.hpp"
-#include "CreateTutorialPopup.hpp"
+#include "AdminGuidePopup.hpp"
+#include "CustomGuidePopup.hpp"
+#include "GuideCell.hpp"
+#include "CreateGuidePopup.hpp"
 #include <dankmeme.argon/argon.hpp>
 #include <cue/Colors.hpp>
 #include <cue/ListBorder.hpp>
@@ -10,8 +10,8 @@ using namespace geode::prelude;
 
 static constexpr CCSize LIST_SIZE = {350.f, 190.f};
 
-AdminTutorialPopup* AdminTutorialPopup::create() {
-    auto ret = new AdminTutorialPopup();
+AdminGuidePopup* AdminGuidePopup::create() {
+    auto ret = new AdminGuidePopup();
     if (ret && ret->init()) {
         ret->autorelease();
         return ret;
@@ -20,9 +20,9 @@ AdminTutorialPopup* AdminTutorialPopup::create() {
     return nullptr;
 }
 
-bool AdminTutorialPopup::init() {
+bool AdminGuidePopup::init() {
     if (!Popup::init(420.f, 285.f, "GJ_square02.png")) return false;
-    this->setTitle("Admin: Manage Tutorials");
+    this->setTitle("Admin: Manage Guides");
 
     addSideArt(m_mainLayer, SideArt::All, SideArtStyle::PopupGold, false);
 
@@ -67,7 +67,7 @@ bool AdminTutorialPopup::init() {
     return true;
 }
 
-void AdminTutorialPopup::updateTabButtons() {
+void AdminGuidePopup::updateTabButtons() {
     auto make = [](char const* text, bool selected) {
         auto spr = ButtonSprite::create(text, "bigFont.fnt", selected ? "GJ_button_02.png" : "GJ_button_04.png", .6f);
         return spr;
@@ -77,7 +77,7 @@ void AdminTutorialPopup::updateTabButtons() {
     m_tabMenu->updateLayout();
 }
 
-void AdminTutorialPopup::setTab(Tab tab) {
+void AdminGuidePopup::setTab(Tab tab) {
     if (m_tab == tab) return;
     m_tab = tab;
     m_listener.cancel();
@@ -85,7 +85,7 @@ void AdminTutorialPopup::setTab(Tab tab) {
     this->fetchPage(0);
 }
 
-void AdminTutorialPopup::withToken(std::function<void()> then) {
+void AdminGuidePopup::withToken(std::function<void()> then) {
     if (!m_token.empty()) return then();
     m_authTask.spawn(argon::startAuth(), [this, then = std::move(then)](Result<std::string> res) {
         if (res.isErr()) {
@@ -97,7 +97,7 @@ void AdminTutorialPopup::withToken(std::function<void()> then) {
     });
 }
 
-void AdminTutorialPopup::fetchPage(size_t page) {
+void AdminGuidePopup::fetchPage(size_t page) {
     m_page = page;
     m_prevBtn->setVisible(false);
     m_nextBtn->setVisible(false);
@@ -118,58 +118,58 @@ void AdminTutorialPopup::fetchPage(size_t page) {
     });
 }
 
-void AdminTutorialPopup::showError(std::string const& message) {
+void AdminGuidePopup::showError(std::string const& message) {
     m_spinner->setVisible(false);
-    m_tutorials.clear();
+    m_guides.clear();
     m_statusLabel->setString(message.c_str());
     m_statusLabel->setVisible(true);
     this->rebuildList();
 }
 
-void AdminTutorialPopup::onLoaded(web::WebResponse const& res) {
+void AdminGuidePopup::onLoaded(web::WebResponse const& res) {
     m_spinner->setVisible(false);
     if (res.code() == 401) {
         m_token.clear();
         argon::clearToken();
     }
-    auto result = api::parseTutorialList(res);
+    auto result = api::parseGuideList(res);
     if (!result) return this->showError(fmt::format("Failed to load:\n{}", result.unwrapErr()));
 
     auto page = std::move(result).unwrap();
     m_totalPages = static_cast<size_t>(page.totalPages);
-    if (page.tutorials.empty() && m_page > 0 && m_page >= m_totalPages) {
+    if (page.guides.empty() && m_page > 0 && m_page >= m_totalPages) {
         return this->fetchPage(m_totalPages - 1);
     }
-    m_tutorials = std::move(page.tutorials);
+    m_guides = std::move(page.guides);
     this->rebuildList();
 }
 
-void AdminTutorialPopup::rebuildList() {
+void AdminGuidePopup::rebuildList() {
     m_list->clear();
 
     bool pending = m_tab == Tab::Pending;
-    for (auto const& info : m_tutorials) {
+    for (auto const& info : m_guides) {
         int id = info.id;
-        TutorialCellCallbacks callbacks;
+        GuideCellCallbacks callbacks;
         callbacks.onView = [this, id, pending] {
-            if (auto popup = CustomTutorialPopup::create(id, pending ? m_token : "")) popup->show();
+            if (auto popup = CustomGuidePopup::create(id, pending ? m_token : "")) popup->show();
         };
         if (pending) {
             callbacks.onApprove = [this, info] {
-                this->moderate(info, "Approve", "POST", "approveTutorial", "Tutorial approved");
+                this->moderate(info, "Approve", "POST", "approveTutorial", "Guide approved");
             };
             callbacks.onReject = [this, info] {
-                this->moderate(info, "Reject", "POST", "rejectTutorial", "Tutorial rejected");
+                this->moderate(info, "Reject", "POST", "rejectTutorial", "Guide rejected");
             };
         } else {
             callbacks.onEdit = [this, id] { this->openEditor(id); };
             callbacks.onDelete = [this, info] {
-                this->moderate(info, "Delete", "DELETE", "deleteTutorial", "Tutorial deleted");
+                this->moderate(info, "Delete", "DELETE", "deleteTutorial", "Guide deleted");
             };
         }
 
-        auto cell = TutorialCell::create(
-            pending ? TutorialCellState::Pending : TutorialCellState::Admin,
+        auto cell = GuideCell::create(
+            pending ? GuideCellState::Pending : GuideCellState::Admin,
             api::createEmoteSprite(info.emote),
             fmt::format("#{} {}", info.id, info.title),
             info.description,
@@ -180,8 +180,8 @@ void AdminTutorialPopup::rebuildList() {
     }
     m_list->getScrollLayer()->scrollToTop();
 
-    if (m_tutorials.empty() && !m_statusLabel->isVisible()) {
-        m_statusLabel->setString(pending ? "No pending tutorials" : "No tutorials");
+    if (m_guides.empty() && !m_statusLabel->isVisible()) {
+        m_statusLabel->setString(pending ? "No pending guides" : "No guides");
         m_statusLabel->setVisible(true);
     }
     m_pageLabel->setString(fmt::format("Page {} / {}", m_page + 1, m_totalPages).c_str());
@@ -189,11 +189,11 @@ void AdminTutorialPopup::rebuildList() {
     m_nextBtn->setVisible(m_page + 1 < m_totalPages);
 }
 
-void AdminTutorialPopup::moderate(api::TutorialInfo const& info, std::string verb, std::string method, std::string endpoint, std::string doneMessage) {
+void AdminGuidePopup::moderate(api::GuideInfo const& info, std::string verb, std::string method, std::string endpoint, std::string doneMessage) {
     int id = info.id;
     auto color = verb == "Approve" ? "cg" : "cr";
     createQuickPopup(
-        fmt::format("{} Tutorial", verb).c_str(),
+        fmt::format("{} Guide", verb).c_str(),
         fmt::format("<{}>{}</c> <cy>{}</c> by <cg>{}</c>?", color, verb, info.title, info.username),
         "Cancel",
         verb.c_str(),
@@ -221,19 +221,19 @@ void AdminTutorialPopup::moderate(api::TutorialInfo const& info, std::string ver
         });
 }
 
-void AdminTutorialPopup::openEditor(int id) {
+void AdminGuidePopup::openEditor(int id) {
     this->withToken([this, id] {
         auto req = web::WebRequest();
         req.header("Authorization", "Bearer " + m_token);
         auto url = fmt::format("{}/getTutorial?id={}", api::baseUrl(), id);
         m_actionTask.spawn(req.get(url), [this](web::WebResponse res) {
-            auto result = api::parseTutorial(res);
+            auto result = api::parseGuide(res);
             if (!result) {
-                FLAlertLayer::create("Error", fmt::format("Failed to load tutorial:\n{}", result.unwrapErr()), "OK")->show();
+                FLAlertLayer::create("Error", fmt::format("Failed to load guide:\n{}", result.unwrapErr()), "OK")->show();
                 return;
             }
-            auto tutorial = std::move(result).unwrap();
-            if (auto popup = CreateTutorialPopup::createEdit(m_token, tutorial, [self = Ref(this)] { self->fetchPage(self->m_page); })) {
+            auto guide = std::move(result).unwrap();
+            if (auto popup = CreateGuidePopup::createEdit(m_token, guide, [self = Ref(this)] { self->fetchPage(self->m_page); })) {
                 popup->show();
             }
         });

@@ -1,13 +1,13 @@
-#include "CustomTutorialPopup.hpp"
-#include "CreateTutorialPopup.hpp"
+#include "CustomGuidePopup.hpp"
+#include "CreateGuidePopup.hpp"
 #include "RatingGuidePopup.hpp"
 #include <dankmeme.argon/argon.hpp>
 
 using namespace geode::prelude;
 
-CustomTutorialPopup* CustomTutorialPopup::create(int tutorialId, std::string token) {
-    auto ret = new CustomTutorialPopup();
-    if (ret && ret->init(tutorialId, std::move(token))) {
+CustomGuidePopup* CustomGuidePopup::create(int guideId, std::string token) {
+    auto ret = new CustomGuidePopup();
+    if (ret && ret->init(guideId, std::move(token))) {
         ret->autorelease();
         return ret;
     }
@@ -15,8 +15,8 @@ CustomTutorialPopup* CustomTutorialPopup::create(int tutorialId, std::string tok
     return nullptr;
 }
 
-CustomTutorialPopup* CustomTutorialPopup::createPreview(std::string title, std::vector<api::TutorialPage> pages) {
-    auto ret = new CustomTutorialPopup();
+CustomGuidePopup* CustomGuidePopup::createPreview(std::string title, std::vector<api::GuidePage> pages) {
+    auto ret = new CustomGuidePopup();
     if (ret && ret->initPreview(std::move(title), std::move(pages))) {
         ret->autorelease();
         return ret;
@@ -25,11 +25,12 @@ CustomTutorialPopup* CustomTutorialPopup::createPreview(std::string title, std::
     return nullptr;
 }
 
-bool CustomTutorialPopup::init(int tutorialId, std::string token) {
-    if (!this->setupUI()) return false;
-    m_tutorialId = tutorialId;
 
-    auto url = fmt::format("{}/getTutorial?id={}", api::baseUrl(), tutorialId);
+bool CustomGuidePopup::init(int guideId, std::string token) {
+    if (!this->setupUI()) return false;
+    m_guideId = guideId;
+
+    auto url = fmt::format("{}/getTutorial?id={}", api::baseUrl(), guideId);
     auto req = web::WebRequest();
     if (!token.empty()) req.header("Authorization", "Bearer " + token);
     m_listener.spawn(req.get(url), [this](web::WebResponse res) {
@@ -39,14 +40,14 @@ bool CustomTutorialPopup::init(int tutorialId, std::string token) {
     return true;
 }
 
-bool CustomTutorialPopup::initPreview(std::string title, std::vector<api::TutorialPage> pages) {
+bool CustomGuidePopup::initPreview(std::string title, std::vector<api::GuidePage> pages) {
     if (!this->setupUI()) return false;
     m_spinner->setVisible(false);
-    this->showTutorial(title.empty() ? "Untitled Tutorial" : title, std::move(pages));
+    this->showGuide(title.empty() ? "Untitled Guide" : title, std::move(pages));
     return true;
 }
 
-bool CustomTutorialPopup::setupUI() {
+bool CustomGuidePopup::setupUI() {
     if (!Popup::init(420.f, 260.f)) return false;
 
     this->setTitle("");
@@ -78,7 +79,7 @@ bool CustomTutorialPopup::setupUI() {
     m_prevBtn->setVisible(false);
     m_nextBtn->setVisible(false);
 
-    // edit, only shown to the tutorial's owner once it has loaded
+    // edit, only shown to the guide's owner once it has loaded
     auto editBtn = Button::createWithSpriteFrameName("GJ_viewLevelsBtn_001.png", [this](auto) { this->onEdit(); });
     editBtn->setVisible(false);
     m_buttonMenu->addChildAtPosition(editBtn, Anchor::BottomRight, CCPointZero, false);
@@ -87,27 +88,27 @@ bool CustomTutorialPopup::setupUI() {
     return true;
 }
 
-void CustomTutorialPopup::onLoaded(web::WebResponse const& res) {
+void CustomGuidePopup::onLoaded(web::WebResponse const& res) {
     m_spinner->setVisible(false);
     m_title->setFont("bigFont.fnt");
 
-    auto result = api::parseTutorial(res);
+    auto result = api::parseGuide(res);
     if (!result) {
-        m_statusLabel->setString(fmt::format("Failed to load tutorial:\n{}", result.unwrapErr()).c_str());
+        m_statusLabel->setString(fmt::format("Failed to load guide:\n{}", result.unwrapErr()).c_str());
         m_statusLabel->setVisible(true);
         return;
     }
 
-    auto tutorial = std::move(result).unwrap();
-    m_tutorial = tutorial;
+    auto guide = std::move(result).unwrap();
+    m_guide = guide;
     int myAccountId = GJAccountManager::sharedState()->m_accountID;
-    m_editBtn->setVisible(myAccountId > 0 && myAccountId == tutorial.info.accountId);
-    this->showAuthor(tutorial.info.username, tutorial.info.accountId);
-    this->showRating(tutorial.info);
-    this->showTutorial(tutorial.info.title, std::move(tutorial.pages));
+    m_editBtn->setVisible(myAccountId > 0 && myAccountId == guide.info.accountId);
+    this->showAuthor(guide.info.username, guide.info.accountId);
+    this->showRating(guide.info);
+    this->showGuide(guide.info.title, std::move(guide.pages));
 }
 
-void CustomTutorialPopup::showAuthor(std::string const& username, int accountId) {
+void CustomGuidePopup::showAuthor(std::string const& username, int accountId) {
     if (username.empty()) return;
     auto authorBtn = Button::createWithLabel(fmt::format("By {}", username), "goldFont.fnt", [accountId](auto) {
         if (accountId > 0) ProfilePage::create(accountId, false)->show();
@@ -116,40 +117,40 @@ void CustomTutorialPopup::showAuthor(std::string const& username, int accountId)
     m_mainLayer->addChildAtPosition(authorBtn, Anchor::Top, {0.f, -38.f}, false);
 }
 
-void CustomTutorialPopup::showRating(api::TutorialInfo const& info) {
+void CustomGuidePopup::showRating(api::GuideInfo const& info) {
     m_rating = GuideRating::create(info.rating, info.ratingCount);
     m_rating->setScale(0.8f);
 
     // tap the stars to rate the guide
     auto btn = Button::createWithNode(m_rating, [this, id = info.id, title = info.title](auto) {
         auto popup = RatingGuidePopup::create(id, title, [self = Ref(this)](int stars) {
-            if (!self->m_tutorial) return;
-            auto& info = self->m_tutorial->info;
+            if (!self->m_guide) return;
+            auto& info = self->m_guide->info;
             info.rating = (info.rating * info.ratingCount + stars) / (info.ratingCount + 1);
             info.ratingCount++;
             self->m_rating->setRating(info.rating, info.ratingCount);
         });
         if (popup) popup->show();
     });
-    if (RatingGuidePopup::hasRated(m_tutorialId)) btn->setEnabled(false);
+    if (RatingGuidePopup::hasRated(m_guideId)) btn->setEnabled(false);
     btn->setAnchorPoint({0.f, 0.f});
     m_buttonMenu->addChildAtPosition(btn, Anchor::BottomLeft, {10.f, 8.f}, false);
 }
 
-void CustomTutorialPopup::showTutorial(std::string const& title, std::vector<api::TutorialPage> pages) {
+void CustomGuidePopup::showGuide(std::string const& title, std::vector<api::GuidePage> pages) {
     this->setTitle(title);
     m_title->setFont("bigFont.fnt");
     m_pages = std::move(pages);
 
     if (m_pages.empty()) {
-        m_statusLabel->setString("This tutorial has no pages.");
+        m_statusLabel->setString("This guide has no pages.");
         m_statusLabel->setVisible(true);
         return;
     }
     this->showPage(0);
 }
 
-void CustomTutorialPopup::showPage(size_t index) {
+void CustomGuidePopup::showPage(size_t index) {
     if (index >= m_pages.size()) return;
     m_page = index;
 
@@ -162,16 +163,16 @@ void CustomTutorialPopup::showPage(size_t index) {
     m_nextBtn->setVisible(index + 1 < m_pages.size());
 }
 
-void CustomTutorialPopup::onPrev(CCObject*) {
+void CustomGuidePopup::onPrev(CCObject*) {
     if (m_page > 0) this->showPage(m_page - 1);
 }
 
-void CustomTutorialPopup::onNext(CCObject*) {
+void CustomGuidePopup::onNext(CCObject*) {
     this->showPage(m_page + 1);
 }
 
-void CustomTutorialPopup::onEdit() {
-    if (!m_tutorial) return;
+void CustomGuidePopup::onEdit() {
+    if (!m_guide) return;
     m_editBtn->setEnabled(false);
     m_authTask.spawn(argon::startAuth(), [this](Result<std::string> res) {
         m_editBtn->setEnabled(true);
@@ -180,7 +181,7 @@ void CustomTutorialPopup::onEdit() {
             return;
         }
         // owner edits go back to pending review
-        auto popup = CreateTutorialPopup::createEdit(std::move(res).unwrap(), *m_tutorial, [self = Ref(this)] {
+        auto popup = CreateGuidePopup::createEdit(std::move(res).unwrap(), *m_guide, [self = Ref(this)] {
             self->onClose(nullptr);
         }, true);
         if (popup) popup->show();

@@ -3,14 +3,14 @@
 
 using namespace geode::prelude;
 
-/// Which buttons a TutorialCell shows.
-enum class TutorialCellState {
+/// Which buttons a GuideCell shows.
+enum class GuideCellState {
     Public,   // View (+ star rating at the top right)
     Admin,    // Edit + Delete
     Pending,  // View + Approve + Reject
 };
 
-struct TutorialCellCallbacks {
+struct GuideCellCallbacks {
     std::function<void()> onView;     // Public, Pending
     std::function<void()> onEdit;     // Admin
     std::function<void()> onDelete;   // Admin
@@ -18,12 +18,12 @@ struct TutorialCellCallbacks {
     std::function<void()> onReject;   // Pending
 };
 
-class TutorialCell : public CCLayer {
+class GuideCell : public CCLayer {
 public:
-    static TutorialCell* create(TutorialCellState state, CCSprite* icon, std::string title, std::string description,
-        std::string username = "", int accountId = 0, TutorialCellCallbacks callbacks = {}, float rating = -1.f);
+    static GuideCell* create(GuideCellState state, CCSprite* icon, std::string title, std::string description,
+        std::string username = "", int accountId = 0, GuideCellCallbacks callbacks = {}, float rating = -1.f);
 
 private:
-    bool init(TutorialCellState state, CCSprite* icon, std::string title, std::string description,
-        std::string username, int accountId, TutorialCellCallbacks callbacks, float rating);
+    bool init(GuideCellState state, CCSprite* icon, std::string title, std::string description,
+        std::string username, int accountId, GuideCellCallbacks callbacks, float rating);
 };

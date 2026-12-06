@@ -31,8 +31,8 @@ namespace api {
         return res.json();
     }
 
-    static TutorialInfo parseInfo(matjson::Value const& v) {
-        TutorialInfo t;
+    static GuideInfo parseInfo(matjson::Value const& v) {
+        GuideInfo t;
         t.id = v["id"].asInt().unwrapOr(0);
         t.title = v["title"].asString().unwrapOr("");
         t.description = v["description"].asString().unwrapOr("");
@@ -46,11 +46,11 @@ namespace api {
         return t;
     }
 
-    Result<TutorialListPage> parseTutorialList(web::WebResponse const& res) {
+    Result<GuideListPage> parseGuideList(web::WebResponse const& res) {
         GEODE_UNWRAP_INTO(auto json, checkedJson(res));
         if (!json.isObject() || !json["tutorials"].isArray()) return Err("Invalid response from server");
-        TutorialListPage out;
-        for (auto const& v : json["tutorials"]) out.tutorials.push_back(parseInfo(v));
+        GuideListPage out;
+        for (auto const& v : json["tutorials"]) out.guides.push_back(parseInfo(v));
         out.page = static_cast<int>(json["page"].asInt().unwrapOr(0));
         out.totalPages = std::max(1, static_cast<int>(json["totalPages"].asInt().unwrapOr(1)));
         out.total = static_cast<int>(json["total"].asInt().unwrapOr(0));
@@ -76,10 +76,10 @@ namespace api {
         return createEmoteSpriteRaw(DEFAULT_EMOTE);
     }
 
-    Result<Tutorial> parseTutorial(web::WebResponse const& res) {
+    Result<Guide> parseGuide(web::WebResponse const& res) {
         GEODE_UNWRAP_INTO(auto json, checkedJson(res));
         if (!json.isObject()) return Err("Invalid response from server");
-        Tutorial t;
+        Guide t;
         t.info = parseInfo(json);
         for (auto const& p : json["pages"]) {
             t.pages.push_back({

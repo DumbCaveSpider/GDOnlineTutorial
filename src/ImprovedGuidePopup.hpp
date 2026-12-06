@@ -6,14 +6,15 @@
 #include <dankmeme.argon/argon/discord.hpp>
 #include <cue/ListNode.hpp>
 #include "Api.hpp"
+#include "SortGuidePopup.hpp"
 
 using namespace geode::prelude;
 
-class ImprovedTutorialPopup : public Popup {
+class ImprovedGuidePopup : public Popup {
 protected:
     bool init();
-    void fetchTutorials();
-    void onTutorialsLoaded(web::WebResponse const& res);
+    void fetchGuides();
+    void onGuidesLoaded(web::WebResponse const& res);
     void showPage(size_t page);
     void displayPage();
 
@@ -24,8 +25,9 @@ protected:
     void endCreateFlow();
 
     cue::ListNode* m_list = nullptr;
-    std::vector<api::TutorialInfo> m_tutorials;
+    std::vector<api::GuideInfo> m_guides;
     size_t m_page = 0;
+    GuideSort m_sort = GuideSort::Recent;
     size_t m_totalPages = 1;
     Button* m_prevPageBtn = nullptr;
     Button* m_nextPageBtn = nullptr;
@@ -40,5 +42,5 @@ protected:
     async::TaskHolder<web::WebResponse> m_registerTask;
 
 public:
-    static ImprovedTutorialPopup* create();
+    static ImprovedGuidePopup* create();
 };

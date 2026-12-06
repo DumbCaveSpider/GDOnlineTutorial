@@ -3,7 +3,7 @@
 #include <Geode/utils/web.hpp>
 
 namespace api {
-    struct TutorialInfo {
+    struct GuideInfo {
         int id = 0;
         std::string title;
         std::string description;
@@ -16,18 +16,18 @@ namespace api {
         int ratingCount = 0;
     };
 
-    struct TutorialPage {
+    struct GuidePage {
         int index = 0;
         std::string content;
     };
 
-    struct Tutorial {
-        TutorialInfo info;
-        std::vector<TutorialPage> pages;
+    struct Guide {
+        GuideInfo info;
+        std::vector<GuidePage> pages;
     };
 
-    struct TutorialListPage {
-        std::vector<TutorialInfo> tutorials;
+    struct GuideListPage {
+        std::vector<GuideInfo> guides;
         int page = 0;
         int totalPages = 1;
         int total = 0;
@@ -41,11 +41,11 @@ namespace api {
 
     void fetchRole(int accountId, std::function<void(int)> callback);
 
-    /// Emote used when a tutorial has none (the server also falls back to this)
+    /// Emote used when a guide has none (the server also falls back to this)
     constexpr char const* DEFAULT_EMOTE = "easy";
     /// Creates the emote; an empty or unknown emote falls back to DEFAULT_EMOTE.
     EmoteSprite* createEmoteSprite(std::string const& emote);
 
-    geode::Result<TutorialListPage> parseTutorialList(geode::utils::web::WebResponse const& res);
-    geode::Result<Tutorial> parseTutorial(geode::utils::web::WebResponse const& res);
+    geode::Result<GuideListPage> parseGuideList(geode::utils::web::WebResponse const& res);
+    geode::Result<Guide> parseGuide(geode::utils::web::WebResponse const& res);
 }

@@ -1,5 +1,5 @@
-#include "CreateTutorialPopup.hpp"
-#include "CustomTutorialPopup.hpp"
+#include "CreateGuidePopup.hpp"
+#include "CustomGuidePopup.hpp"
 #include "Api.hpp"
 #include <dankmeme.argon/argon.hpp>
 
@@ -10,9 +10,9 @@ static constexpr size_t MAX_DESC = 300;
 static constexpr size_t MAX_PAGES = 50;
 static constexpr size_t MAX_PAGE_SIZE = 64 * 1024;
 
-CreateTutorialPopup* CreateTutorialPopup::create(std::string token, std::function<void()> onSubmitted) {
-    auto ret = new CreateTutorialPopup();
-    if (ret && ret->init(CreateTutorialMode::Create, std::move(token), std::move(onSubmitted), nullptr)) {
+CreateGuidePopup* CreateGuidePopup::create(std::string token, std::function<void()> onSubmitted) {
+    auto ret = new CreateGuidePopup();
+    if (ret && ret->init(CreateGuideMode::Create, std::move(token), std::move(onSubmitted), nullptr)) {
         ret->autorelease();
         return ret;
     }
@@ -20,10 +20,10 @@ CreateTutorialPopup* CreateTutorialPopup::create(std::string token, std::functio
     return nullptr;
 }
 
-CreateTutorialPopup* CreateTutorialPopup::createEdit(std::string token, api::Tutorial const& tutorial, std::function<void()> onSaved, bool backToPending) {
-    auto ret = new CreateTutorialPopup();
+CreateGuidePopup* CreateGuidePopup::createEdit(std::string token, api::Guide const& guide, std::function<void()> onSaved, bool backToPending) {
+    auto ret = new CreateGuidePopup();
     ret->m_backToPending = backToPending;
-    if (ret && ret->init(CreateTutorialMode::Edit, std::move(token), std::move(onSaved), &tutorial)) {
+    if (ret && ret->init(CreateGuideMode::Edit, std::move(token), std::move(onSaved), &guide)) {
         ret->autorelease();
         return ret;
     }
@@ -31,12 +31,12 @@ CreateTutorialPopup* CreateTutorialPopup::createEdit(std::string token, api::Tut
     return nullptr;
 }
 
-bool CreateTutorialPopup::init(CreateTutorialMode mode, std::string token, std::function<void()> onSubmitted, api::Tutorial const* existing) {
+bool CreateGuidePopup::init(CreateGuideMode mode, std::string token, std::function<void()> onSubmitted, api::Guide const* existing) {
     if (!Popup::init(420.f, 280.f, "GJ_square02.png")) return false;
     m_mode = mode;
     m_token = std::move(token);
     m_onSubmitted = std::move(onSubmitted);
-    bool editing = mode == CreateTutorialMode::Edit && existing;
+    bool editing = mode == CreateGuideMode::Edit && existing;
     if (editing) {
         m_editId = existing->info.id;
         m_emote = existing->info.emote;
@@ -44,7 +44,7 @@ bool CreateTutorialPopup::init(CreateTutorialMode mode, std::string token, std::
     }
     if (m_pages.empty()) m_pages.push_back("");
 
-    this->setTitle(editing ? "Edit Tutorial" : "Create Tutorial");
+    this->setTitle(editing ? "Edit Guide" : "Create Guide");
     m_title->setFont("bigFont.fnt");
     addSideArt(m_mainLayer, SideArt::All, SideArtStyle::PopupGold, false);
 
@@ -63,7 +63,7 @@ bool CreateTutorialPopup::init(CreateTutorialMode mode, std::string token, std::
     m_mainLayer->addChildAtPosition(previewBtn, Anchor::TopRight, {-70.f, -60.f}, false);
 
     // title
-    m_titleInput = TextInput::create(220.f, "Tutorial Title", "bigFont.fnt");
+    m_titleInput = TextInput::create(220.f, "Guide Title", "bigFont.fnt");
     m_titleInput->setCommonFilter(CommonFilter::Any);
     m_titleInput->setDisplayEmojis(true);
     m_titleInput->setMaxCharCount(MAX_TITLE);
@@ -132,7 +132,7 @@ bool CreateTutorialPopup::init(CreateTutorialMode mode, std::string token, std::
     return true;
 }
 
-void CreateTutorialPopup::updateEmoteButton() {
+void CreateGuidePopup::updateEmoteButton() {
     auto emote = api::createEmoteSprite(m_emote);  // empty -> default "easy"
     CCNode* top = emote;
     if (emote)
@@ -144,7 +144,7 @@ void CreateTutorialPopup::updateEmoteButton() {
     m_emoteBtn->setDisplayNode(circle);
 }
 
-void CreateTutorialPopup::emotePicked(EmotePickerPopup*, EmoteDef const* def) {
+void CreateGuidePopup::emotePicked(EmotePickerPopup*, EmoteDef const* def) {
     if (!def) return;
     if (def->m_name && *def->m_name) {
         m_emote = def->m_name;
@@ -155,11 +155,11 @@ void CreateTutorialPopup::emotePicked(EmotePickerPopup*, EmoteDef const* def) {
     this->updateEmoteButton();
 }
 
-void CreateTutorialPopup::emotePickerClosed(EmotePickerPopup*) {
+void CreateGuidePopup::emotePickerClosed(EmotePickerPopup*) {
     m_emotePicker = nullptr;
 }
 
-void CreateTutorialPopup::showPage(size_t index) {
+void CreateGuidePopup::showPage(size_t index) {
     if (index >= m_pages.size()) return;
     m_page = index;
     m_pageInput->setString(m_pages[index]);
@@ -168,18 +168,18 @@ void CreateTutorialPopup::showPage(size_t index) {
     m_nextBtn->setVisible(index + 1 < m_pages.size());
 }
 
-void CreateTutorialPopup::onAddPage() {
+void CreateGuidePopup::onAddPage() {
     if (m_pages.size() >= MAX_PAGES) {
-        Notification::create(fmt::format("A tutorial can have at most {} pages", MAX_PAGES), NotificationIcon::Warning)->show();
+        Notification::create(fmt::format("A guide can have at most {} pages", MAX_PAGES), NotificationIcon::Warning)->show();
         return;
     }
     m_pages.insert(m_pages.begin() + m_page + 1, "");
     this->showPage(m_page + 1);
 }
 
-void CreateTutorialPopup::onRemovePage() {
+void CreateGuidePopup::onRemovePage() {
     if (m_pages.size() <= 1) {
-        Notification::create("A tutorial needs at least one page", NotificationIcon::Warning)->show();
+        Notification::create("A guide needs at least one page", NotificationIcon::Warning)->show();
         return;
     }
     createQuickPopup(
@@ -194,20 +194,20 @@ void CreateTutorialPopup::onRemovePage() {
         });
 }
 
-void CreateTutorialPopup::onPreview() {
-    std::vector<api::TutorialPage> pages;
+void CreateGuidePopup::onPreview() {
+    std::vector<api::GuidePage> pages;
     for (size_t i = 0; i < m_pages.size(); i++) {
         pages.push_back({static_cast<int>(i), m_pages[i]});
     }
-    if (auto popup = CustomTutorialPopup::createPreview(m_titleInput->getString(), std::move(pages))) {
+    if (auto popup = CustomGuidePopup::createPreview(m_titleInput->getString(), std::move(pages))) {
         popup->show();
     }
 }
 
-void CreateTutorialPopup::onSubmit() {
+void CreateGuidePopup::onSubmit() {
     auto title = m_titleInput->getString();
     if (title.find_first_not_of(" \t\n") == std::string::npos) {
-        Notification::create("Please enter a tutorial title", NotificationIcon::Warning)->show();
+        Notification::create("Please enter a guide title", NotificationIcon::Warning)->show();
         return;
     }
     for (size_t i = 0; i < m_pages.size(); i++) {
@@ -217,9 +217,9 @@ void CreateTutorialPopup::onSubmit() {
             return;
         }
     }
-    bool editing = m_mode == CreateTutorialMode::Edit;
+    bool editing = m_mode == CreateGuideMode::Edit;
     createQuickPopup(
-        editing ? "Save Tutorial" : "Submit Tutorial",
+        editing ? "Save Guide" : "Submit Guide",
         editing
             ? fmt::format("Save changes to <cy>{}</c> ({} page(s))?{}", title, m_pages.size(),
                   m_backToPending ? "\nIt will be <co>pending</c> again until a moderator approves it." : "")
@@ -231,7 +231,7 @@ void CreateTutorialPopup::onSubmit() {
         });
 }
 
-void CreateTutorialPopup::submit() {
+void CreateGuidePopup::submit() {
     auto pages = matjson::Value::array();
     for (auto const& p : m_pages) pages.push(p);
 
@@ -246,12 +246,12 @@ void CreateTutorialPopup::submit() {
     auto req = web::WebRequest();
     req.header("Authorization", "Bearer " + m_token);
     req.bodyJSON(body);
-    bool editing = m_mode == CreateTutorialMode::Edit;
+    bool editing = m_mode == CreateGuideMode::Edit;
     auto url = editing ? fmt::format("{}/editTutorial?id={}", api::baseUrl(), m_editId) : api::baseUrl() + "/uploadTutorial";
     m_submitListener.spawn(req.post(url), [this, editing](web::WebResponse res) {
         m_submitBtn->setEnabled(true);
         if (res.ok()) {
-            Notification::create(editing ? (m_backToPending ? "Tutorial saved and sent for review!" : "Tutorial saved!") : "Tutorial submitted for review!", NotificationIcon::Success)->show();
+            Notification::create(editing ? (m_backToPending ? "Guide saved and sent for review!" : "Guide saved!") : "Guide submitted for review!", NotificationIcon::Success)->show();
             if (m_onSubmitted) m_onSubmitted();
             m_forceClose = true;
             this->onClose(nullptr);
@@ -267,7 +267,7 @@ void CreateTutorialPopup::submit() {
     });
 }
 
-void CreateTutorialPopup::onClose(CCObject* sender) {
+void CreateGuidePopup::onClose(CCObject* sender) {
     if (m_forceClose) {
         if (m_emotePicker) {
             m_emotePicker->onClose(nullptr);
