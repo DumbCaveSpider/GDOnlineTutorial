@@ -21,6 +21,7 @@ protected:
     async::TaskHolder<Result<std::string>> m_authTask;
     std::optional<api::Guide> m_guide;  // loaded guide, kept for editing
     Button* m_editBtn = nullptr;
+    Button* m_reportBtn = nullptr;
     GuideRating* m_rating = nullptr;
 
     void showRating(api::GuideInfo const& info);

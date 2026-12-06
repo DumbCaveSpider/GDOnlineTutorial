@@ -8,6 +8,14 @@ enum class GuideCellState {
     Public,   // View (+ star rating at the top right)
     Admin,    // Edit + Delete
     Pending,  // View + Approve + Reject
+    Report,   // View + Dismiss + Delete, plus who reported it and why (taller cell)
+};
+
+/// Extra info shown by GuideCellState::Report cells.
+struct GuideCellReport {
+    std::string reporterUsername;
+    int reporterId = 0;
+    std::string reason;
 };
 
 struct GuideCellCallbacks {
@@ -16,14 +24,16 @@ struct GuideCellCallbacks {
     std::function<void()> onDelete;   // Admin
     std::function<void()> onApprove;  // Pending
     std::function<void()> onReject;   // Pending
+    std::function<void()> onDismiss;  // Report
 };
 
 class GuideCell : public CCLayer {
 public:
     static GuideCell* create(GuideCellState state, CCSprite* icon, std::string title, std::string description,
-        std::string username = "", int accountId = 0, GuideCellCallbacks callbacks = {}, float rating = -1.f);
+        std::string username = "", int accountId = 0, GuideCellCallbacks callbacks = {}, float rating = -1.f,
+        std::optional<GuideCellReport> report = std::nullopt);
 
 private:
     bool init(GuideCellState state, CCSprite* icon, std::string title, std::string description,
-        std::string username, int accountId, GuideCellCallbacks callbacks, float rating);
+        std::string username, int accountId, GuideCellCallbacks callbacks, float rating, std::optional<GuideCellReport> report);
 };

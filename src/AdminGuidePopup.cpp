@@ -29,6 +29,9 @@ bool AdminGuidePopup::init() {
     m_list = cue::ListNode::create(LIST_SIZE, cue::Brown, cue::ListBorderStyle::CommentsBlue);
     m_mainLayer->addChildAtPosition(m_list, Anchor::Center, {0.f, -25.f}, false);
 
+    auto scrollBar = Scrollbar::create(m_list->getScrollLayer());
+    m_mainLayer->addChildAtPosition(scrollBar, Anchor::Right, {-30.f, -25.f}, false);
+
     // tabs, sitting on top of the list
     m_tabMenu = CCMenu::create();
     m_tabMenu->setContentSize({LIST_SIZE.width, 25.f});
@@ -36,7 +39,9 @@ bool AdminGuidePopup::init() {
     m_publicTabBtn = Button::createWithNode(CCNode::create(), [this](auto) { this->setTab(Tab::Public); });
     m_pendingTabBtn = Button::createWithNode(CCNode::create(), [this](auto) { this->setTab(Tab::Pending); });
     m_tabMenu->addChild(m_publicTabBtn);
+    m_reportsTabBtn = Button::createWithNode(CCNode::create(), [this](auto) { this->setTab(Tab::Reports); });
     m_tabMenu->addChild(m_pendingTabBtn);
+    m_tabMenu->addChild(m_reportsTabBtn);
     m_mainLayer->addChildAtPosition(m_tabMenu, Anchor::Top, {0.f, -50.f}, false);
 
     m_spinner = LoadingSpinner::create(40.f);
@@ -62,6 +67,25 @@ bool AdminGuidePopup::init() {
     m_pageLabel->setScale(0.45f);
     m_mainLayer->addChildAtPosition(m_pageLabel, Anchor::Bottom, {0.f, 15.f}, false);
 
+    // sort + search apply to the Public and Pending tabs (hidden on Reports)
+    m_sortBtn = Button::createWithNode(EditorButtonSprite::createWithSpriteFrameName("GJ_sortIcon_001.png", 1.f, EditorBaseColor::Gray), [this](auto) {
+        auto popup = SortGuidePopup::create(m_sort, [self = Ref(this)](GuideSort sort) {
+            self->m_sort = sort;
+            self->fetchPage(0);
+        });
+        if (popup) popup->show();
+    });
+    m_sortBtn->setScale(0.7f);
+    m_buttonMenu->addChildAtPosition(m_sortBtn, Anchor::TopLeft, {19.f, -60.f}, false);
+
+    m_searchBtn = Button::createWithNode(EditorButtonSprite::createWithSpriteFrameName("GJ_searchIcon_001.png", 1.f, EditorBaseColor::Gray), [this](auto) {
+        auto popup = SetTextPopup::create(m_search, "Guide name", 64, "Search Guides", "Apply", true, 60.f, false, 0, 0);
+        popup->m_delegate = this;
+        popup->show();
+    });
+    m_searchBtn->setScale(0.7f);
+    m_buttonMenu->addChildAtPosition(m_searchBtn, Anchor::TopLeft, {19.f, -90.f}, false);
+
     this->updateTabButtons();
     this->fetchPage(0);
     return true;
@@ -74,7 +98,11 @@ void AdminGuidePopup::updateTabButtons() {
     };
     m_publicTabBtn->setDisplayNode(make("Public", m_tab == Tab::Public));
     m_pendingTabBtn->setDisplayNode(make("Pending", m_tab == Tab::Pending));
+    m_reportsTabBtn->setDisplayNode(make("Reports", m_tab == Tab::Reports));
     m_tabMenu->updateLayout();
+    bool filterable = m_tab != Tab::Reports;
+    if (m_sortBtn) m_sortBtn->setVisible(filterable);
+    if (m_searchBtn) m_searchBtn->setVisible(filterable);
 }
 
 void AdminGuidePopup::setTab(Tab tab) {
@@ -105,22 +133,43 @@ void AdminGuidePopup::fetchPage(size_t page) {
     m_statusLabel->setVisible(false);
 
     if (m_tab == Tab::Public) {
-        auto url = fmt::format("{}/getGuides?page={}", api::baseUrl(), page);
-        m_listener.spawn(web::WebRequest().get(url), [this](web::WebResponse res) { this->onLoaded(res); });
+        auto req = web::WebRequest();
+        this->addListParams(req, page);
+        m_listener.spawn(req.get(api::baseUrl() + "/getGuides"), [this](web::WebResponse res) { this->onLoaded(res); });
         return;
     }
-    // pending list is admin-only on the server, so it needs the token
-    this->withToken([this, page] {
+    // pending and reports lists are admin-only on the server, so they need the token
+    bool reports = m_tab == Tab::Reports;
+    this->withToken([this, page, reports] {
         auto req = web::WebRequest();
         req.header("Authorization", "Bearer " + m_token);
-        auto url = fmt::format("{}/getPendingGuides?page={}", api::baseUrl(), page);
-        m_listener.spawn(req.get(url), [this](web::WebResponse res) { this->onLoaded(res); });
+        if (reports) req.param("page", page);
+        else this->addListParams(req, page);
+        m_listener.spawn(req.get(fmt::format("{}/{}", api::baseUrl(), reports ? "getReports" : "getPendingGuides")), [this, reports](web::WebResponse res) {
+            if (reports) this->onReportsLoaded(res);
+            else this->onLoaded(res);
+        });
     });
+}
+
+void AdminGuidePopup::addListParams(web::WebRequest& req, size_t page) {
+    req.param("page", page);
+    req.param("sort", std::string(guideSortQuery(m_sort)));
+    if (!m_search.empty()) req.param("search", m_search);
+}
+
+void AdminGuidePopup::setTextPopupClosed(SetTextPopup* popup, std::string text) {
+    if (popup->m_cancelled) return;  // only Apply searches
+    auto search = std::string(utils::string::trim(text));
+    if (search == m_search) return;
+    m_search = std::move(search);
+    this->fetchPage(0);
 }
 
 void AdminGuidePopup::showError(std::string const& message) {
     m_spinner->setVisible(false);
     m_guides.clear();
+    m_reports.clear();
     m_statusLabel->setString(message.c_str());
     m_statusLabel->setVisible(true);
     this->rebuildList();
@@ -144,8 +193,62 @@ void AdminGuidePopup::onLoaded(web::WebResponse const& res) {
     this->rebuildList();
 }
 
+void AdminGuidePopup::onReportsLoaded(web::WebResponse const& res) {
+    m_spinner->setVisible(false);
+    if (res.code() == 401) {
+        m_token.clear();
+        argon::clearToken();
+    }
+    auto result = api::parseReportList(res);
+    if (!result) return this->showError(fmt::format("Failed to load:\n{}", result.unwrapErr()));
+
+    auto page = std::move(result).unwrap();
+    m_totalPages = static_cast<size_t>(page.totalPages);
+    if (page.reports.empty() && m_page > 0 && m_page >= m_totalPages) {
+        return this->fetchPage(m_totalPages - 1);
+    }
+    m_reports = std::move(page.reports);
+    m_guides.clear();
+    this->rebuildList();
+}
+
 void AdminGuidePopup::rebuildList() {
     m_list->clear();
+
+    if (m_tab == Tab::Reports) {
+        for (auto const& report : m_reports) {
+            auto const& info = report.guide;
+            int id = info.id;
+            GuideCellCallbacks callbacks;
+            callbacks.onView = [this, id] {
+                if (auto popup = CustomGuidePopup::create(id, m_token)) popup->show();
+            };
+            callbacks.onDismiss = [this, report] { this->dismissReport(report); };
+            callbacks.onDelete = [this, info] {
+                this->moderate(info, "Delete", "DELETE", "deleteGuide", "Guide deleted");
+            };
+            auto cell = GuideCell::create(
+                GuideCellState::Report,
+                api::createEmoteSprite(info.emote),
+                fmt::format("#{} {}", info.id, info.title),
+                info.description,
+                info.username,
+                info.accountId,
+                std::move(callbacks),
+                -1.f,
+                GuideCellReport{report.reporterUsername, report.reporterId, report.reason});
+            m_list->addCell(cell);
+        }
+        m_list->getScrollLayer()->scrollToTop();
+        if (m_reports.empty() && !m_statusLabel->isVisible()) {
+            m_statusLabel->setString("No reports");
+            m_statusLabel->setVisible(true);
+        }
+        m_pageLabel->setString(fmt::format("Page {} / {}", m_page + 1, m_totalPages).c_str());
+        m_prevBtn->setVisible(m_page > 0);
+        m_nextBtn->setVisible(m_page + 1 < m_totalPages);
+        return;
+    }
 
     bool pending = m_tab == Tab::Pending;
     for (auto const& info : m_guides) {
@@ -199,26 +302,42 @@ void AdminGuidePopup::moderate(api::GuideInfo const& info, std::string verb, std
         verb.c_str(),
         [this, id, method, endpoint, doneMessage](auto, bool confirmed) {
             if (!confirmed) return;
-            this->withToken([this, id, method, endpoint, doneMessage] {
-                auto req = web::WebRequest();
-                req.header("Authorization", "Bearer " + m_token);
-                auto url = fmt::format("{}/{}?id={}", api::baseUrl(), endpoint, id);
-                m_actionTask.spawn(req.send(method, url), [this, doneMessage](web::WebResponse res) {
-                    if (res.ok()) {
-                        Notification::create(doneMessage, NotificationIcon::Success)->show();
-                        this->fetchPage(m_page);
-                        return;
-                    }
-                    if (res.code() == 401) {
-                        m_token.clear();
-                        argon::clearToken();
-                    }
-                    std::string msg = fmt::format("HTTP {}", res.code());
-                    if (auto json = res.json(); json && (*json)["error"].isString()) msg = (*json)["error"].asString().unwrap();
-                    FLAlertLayer::create("Action Failed", msg, "OK")->show();
-                });
-            });
+            this->sendAction(method, fmt::format("{}/{}?id={}", api::baseUrl(), endpoint, id), doneMessage);
         });
+}
+
+void AdminGuidePopup::dismissReport(api::GuideReport const& report) {
+    int id = report.id;
+    createQuickPopup(
+        "Dismiss Report",
+        fmt::format("Dismiss the report on <cy>{}</c> by <cg>{}</c>?\nThe guide stays public.", report.guide.title, report.reporterUsername),
+        "Cancel",
+        "Dismiss",
+        [this, id](auto, bool confirmed) {
+            if (!confirmed) return;
+            this->sendAction("DELETE", fmt::format("{}/dismissReport?id={}", api::baseUrl(), id), "Report dismissed");
+        });
+}
+
+void AdminGuidePopup::sendAction(std::string method, std::string url, std::string doneMessage) {
+    this->withToken([this, method, url, doneMessage] {
+        auto req = web::WebRequest();
+        req.header("Authorization", "Bearer " + m_token);
+        m_actionTask.spawn(req.send(method, url), [this, doneMessage](web::WebResponse res) {
+            if (res.ok()) {
+                Notification::create(doneMessage, NotificationIcon::Success)->show();
+                this->fetchPage(m_page);
+                return;
+            }
+            if (res.code() == 401) {
+                m_token.clear();
+                argon::clearToken();
+            }
+            std::string msg = fmt::format("HTTP {}", res.code());
+            if (auto json = res.json(); json && (*json)["error"].isString()) msg = (*json)["error"].asString().unwrap();
+            FLAlertLayer::create("Action Failed", msg, "OK")->show();
+        });
+    });
 }
 
 void AdminGuidePopup::openEditor(int id) {

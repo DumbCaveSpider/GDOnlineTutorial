@@ -90,4 +90,24 @@ namespace api {
         t.info.pageCount = static_cast<int>(t.pages.size());
         return Ok(std::move(t));
     }
+
+    Result<GuideReportPage> parseReportList(web::WebResponse const& res) {
+        GEODE_UNWRAP_INTO(auto json, checkedJson(res));
+        if (!json.isObject() || !json["reports"].isArray()) return Err("Invalid response from server");
+        GuideReportPage out;
+        for (auto const& v : json["reports"]) {
+            GuideReport r;
+            r.id = static_cast<int>(v["id"].asInt().unwrapOr(0));
+            r.guide = parseInfo(v);
+            r.guide.id = static_cast<int>(v["guideId"].asInt().unwrapOr(0));
+            r.reporterId = static_cast<int>(v["reporterId"].asInt().unwrapOr(0));
+            r.reporterUsername = v["reporterUsername"].asString().unwrapOr("");
+            r.reason = v["reason"].asString().unwrapOr("");
+            r.createdAt = v["createdAt"].asString().unwrapOr("");
+            out.reports.push_back(std::move(r));
+        }
+        out.page = static_cast<int>(json["page"].asInt().unwrapOr(0));
+        out.totalPages = std::max(1, static_cast<int>(json["totalPages"].asInt().unwrapOr(1)));
+        return Ok(std::move(out));
+    }
 }

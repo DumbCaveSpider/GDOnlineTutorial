@@ -1,4 +1,5 @@
 #include "ImprovedGuidePopup.hpp"
+#include "Geode/utils/web.hpp"
 #include "GuideCell.hpp"
 #include "CustomGuidePopup.hpp"
 #include "CreateGuidePopup.hpp"
@@ -46,6 +47,28 @@ bool ImprovedGuidePopup::init() {
     });
     sortBtn->setScale(0.7f);
     m_buttonMenu->addChildAtPosition(sortBtn, Anchor::TopLeft, {19.f, -60.f}, false);
+
+    auto searchBtn = Button::createWithNode(EditorButtonSprite::createWithSpriteFrameName("GJ_searchIcon_001.png", 1.f, EditorBaseColor::Gray), [this](auto) {
+        auto popup = SetTextPopup::create(m_search, "Guide name", 64, "Search Guides", "Apply", true, 60.f, false, 0, 0);
+        popup->m_delegate = this;
+        popup->show();
+    });
+    searchBtn->setScale(0.7f);
+    m_buttonMenu->addChildAtPosition(searchBtn, Anchor::TopLeft, {19.f, -90.f}, false);
+
+    auto discordBtn = Button::createWithSpriteFrameName("gj_discordIcon_001.png", [](auto) {
+        web::openLinkInBrowser("https://discord.gg/gXcppxTNxC");
+        Notification::create("Opening Discord server in your browser...", NotificationIcon::Info)->show();
+    });
+    discordBtn->setScale(0.8f);
+    m_buttonMenu->addChildAtPosition(discordBtn, Anchor::BottomLeft, {19.f, 60.f}, false);
+
+    auto kofiBtn = Button::createWithSpriteFrameName("btn_kofi.png"_spr, [](auto) {
+        web::openLinkInBrowser("https://ko-fi.com/arcticwoof");
+        Notification::create("Opening Ko-fi page in your browser...", NotificationIcon::Info)->show();
+    });
+    kofiBtn->setScale(0.8f);
+    m_buttonMenu->addChildAtPosition(kofiBtn, Anchor::BottomLeft, {19.f, 90.f}, false);
 
     auto infoBtn = InfoAlertButton::create(
         "Online Guide Info",
@@ -105,6 +128,15 @@ bool ImprovedGuidePopup::init() {
     return true;
 }
 
+void ImprovedGuidePopup::setTextPopupClosed(SetTextPopup* popup, std::string text) {
+    if (popup->m_cancelled) return;  // only Apply searches
+    auto search = std::string(utils::string::trim(text));
+    if (search == m_search) return;
+    m_search = std::move(search);
+    m_page = 0;
+    this->fetchGuides();
+}
+
 void ImprovedGuidePopup::showPage(size_t page) {
     // pages come from the server; the request result calls displayPage()
     m_page = page;
@@ -152,8 +184,11 @@ void ImprovedGuidePopup::fetchGuides() {
     m_nextPageBtn->setVisible(false);
     m_spinner->setVisible(true);
     m_statusLabel->setVisible(false);
-    auto url = fmt::format("{}/getGuides?page={}&sort={}", api::baseUrl(), m_page, guideSortQuery(m_sort));
-    m_listener.spawn(web::WebRequest().get(url), [this](web::WebResponse res) {
+    auto req = web::WebRequest();
+    req.param("page", m_page);
+    req.param("sort", std::string(guideSortQuery(m_sort)));
+    if (!m_search.empty()) req.param("search", m_search);  // param() handles URL encoding
+    m_listener.spawn(req.get(api::baseUrl() + "/getGuides"), [this](web::WebResponse res) {
         this->onGuidesLoaded(res);
     });
 }

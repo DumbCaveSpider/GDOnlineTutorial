@@ -33,6 +33,21 @@ namespace api {
         int total = 0;
     };
 
+    struct GuideReport {
+        int id = 0;
+        GuideInfo guide;  // id, title, description, emote, creator
+        int reporterId = 0;
+        std::string reporterUsername;
+        std::string reason;
+        std::string createdAt;
+    };
+
+    struct GuideReportPage {
+        std::vector<GuideReport> reports;
+        int page = 0;
+        int totalPages = 1;
+    };
+
     std::string baseUrl();
 
     //0 user, 1 supporter, 2 staff, 3 admin, 4 owner (5 reserved)
@@ -47,5 +62,6 @@ namespace api {
     EmoteSprite* createEmoteSprite(std::string const& emote);
 
     geode::Result<GuideListPage> parseGuideList(geode::utils::web::WebResponse const& res);
+    geode::Result<GuideReportPage> parseReportList(geode::utils::web::WebResponse const& res);
     geode::Result<Guide> parseGuide(geode::utils::web::WebResponse const& res);
 }

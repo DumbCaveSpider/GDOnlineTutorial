@@ -10,13 +10,14 @@
 
 using namespace geode::prelude;
 
-class ImprovedGuidePopup : public Popup {
+class ImprovedGuidePopup : public Popup, public SetTextPopupDelegate {
 protected:
-    bool init();
+    bool init() override;
     void fetchGuides();
     void onGuidesLoaded(web::WebResponse const& res);
     void showPage(size_t page);
     void displayPage();
+    void setTextPopupClosed(SetTextPopup* popup, std::string text) override;
 
     void startCreateFlow();
     void checkDiscordLink(std::string token);
@@ -28,6 +29,7 @@ protected:
     std::vector<api::GuideInfo> m_guides;
     size_t m_page = 0;
     GuideSort m_sort = GuideSort::Recent;
+    std::string m_search;  // title filter, empty = no filter
     size_t m_totalPages = 1;
     Button* m_prevPageBtn = nullptr;
     Button* m_nextPageBtn = nullptr;

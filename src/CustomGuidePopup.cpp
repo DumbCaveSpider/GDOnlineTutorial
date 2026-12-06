@@ -1,6 +1,7 @@
 #include "CustomGuidePopup.hpp"
 #include "CreateGuidePopup.hpp"
 #include "RatingGuidePopup.hpp"
+#include "ReportGuidePopup.hpp"
 #include <dankmeme.argon/argon.hpp>
 
 using namespace geode::prelude;
@@ -79,11 +80,16 @@ bool CustomGuidePopup::setupUI() {
     m_prevBtn->setVisible(false);
     m_nextBtn->setVisible(false);
 
-    // edit, only shown to the guide's owner once it has loaded
     auto editBtn = Button::createWithSpriteFrameName("GJ_viewLevelsBtn_001.png", [this](auto) { this->onEdit(); });
     editBtn->setVisible(false);
     m_buttonMenu->addChildAtPosition(editBtn, Anchor::BottomRight, CCPointZero, false);
     m_editBtn = editBtn;
+
+    m_reportBtn = Button::createWithSpriteFrameName("GJ_reportBtn_001.png", [this](auto) {
+        if (auto popup = ReportGuidePopup::create(m_guideId, m_guide ? m_guide->info.title : "")) popup->show();
+    });
+    m_reportBtn->setVisible(false);
+    m_buttonMenu->addChildAtPosition(m_reportBtn, Anchor::BottomRight, CCPointZero, false);
 
     return true;
 }
@@ -102,7 +108,9 @@ void CustomGuidePopup::onLoaded(web::WebResponse const& res) {
     auto guide = std::move(result).unwrap();
     m_guide = guide;
     int myAccountId = GJAccountManager::sharedState()->m_accountID;
-    m_editBtn->setVisible(myAccountId > 0 && myAccountId == guide.info.accountId);
+    bool isOwner = myAccountId > 0 && myAccountId == guide.info.accountId;
+    m_editBtn->setVisible(isOwner);
+    m_reportBtn->setVisible(!isOwner && guide.info.status == 1);
     this->showAuthor(guide.info.username, guide.info.accountId);
     this->showRating(guide.info);
     this->showGuide(guide.info.title, std::move(guide.pages));

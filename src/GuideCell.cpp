@@ -5,9 +5,9 @@
 
 using namespace geode::prelude;
 
-GuideCell* GuideCell::create(GuideCellState state, CCSprite* icon, std::string title, std::string description, std::string username, int accountId, GuideCellCallbacks callbacks, float rating) {
+GuideCell* GuideCell::create(GuideCellState state, CCSprite* icon, std::string title, std::string description, std::string username, int accountId, GuideCellCallbacks callbacks, float rating, std::optional<GuideCellReport> report) {
     auto ret = new GuideCell();
-    if (ret && ret->init(state, icon, std::move(title), std::move(description), std::move(username), accountId, std::move(callbacks), rating)) {
+    if (ret && ret->init(state, icon, std::move(title), std::move(description), std::move(username), accountId, std::move(callbacks), rating, std::move(report))) {
         ret->autorelease();
         return ret;
     }
@@ -15,11 +15,12 @@ GuideCell* GuideCell::create(GuideCellState state, CCSprite* icon, std::string t
     return nullptr;
 }
 
-bool GuideCell::init(GuideCellState state, CCSprite* icon, std::string title, std::string description, std::string username, int accountId, GuideCellCallbacks callbacks, float rating) {
+bool GuideCell::init(GuideCellState state, CCSprite* icon, std::string title, std::string description, std::string username, int accountId, GuideCellCallbacks callbacks, float rating, std::optional<GuideCellReport> report) {
     if (!CCLayer::init()) return false;
-    this->setContentSize({350.f, 90.f});
+    constexpr float REPORT_STRIP = 60.f;
+    bool showReport = state == GuideCellState::Report && report.has_value();
+    this->setContentSize({350.f, showReport ? 90.f + REPORT_STRIP : 90.f});
 
-    // icon: always present, falls back to the default emote
     auto lazy = typeinfo_cast<LazySprite*>(icon);
     if (!icon || (lazy && !lazy->isLoaded())) icon = api::createEmoteSprite(api::DEFAULT_EMOTE);
     bool hasIcon = icon != nullptr;
@@ -56,7 +57,7 @@ bool GuideCell::init(GuideCellState state, CCSprite* icon, std::string title, st
     auto desc = Label::createRich(description, "chatFont.fnt");
     desc->setAnchorPoint({0.f, 1.f});
     desc->setFitBox({250.f, 48.f}, .75f);
-    this->addChildAtPosition(desc, Anchor::Left, {10.f, 5.f}, false);
+    this->addChildAtPosition(desc, Anchor::TopLeft, {10.f, -40.f}, false);
 
     //description shadow
     auto descShadow = Label::createRich(description, "chatFont.fnt");
@@ -65,18 +66,21 @@ bool GuideCell::init(GuideCellState state, CCSprite* icon, std::string title, st
     descShadow->setColor({0, 0, 0});
     descShadow->setOpacity(100);
     descShadow->setZOrder(-1);
-    this->addChildAtPosition(descShadow, Anchor::Left, {11.f, 4.f}, false);
+    this->addChildAtPosition(descShadow, Anchor::TopLeft, {11.f, -41.f}, false);
 
     // action buttons, stacked top to bottom
     auto btnMenu = CCMenu::create();
-    btnMenu->setContentSize({60.f, 80.f});
+    btnMenu->setContentSize({70.f, 80.f});
+    btnMenu->setAnchorPoint({0.5f, 1.f});
+    btnMenu->setPositionY(btnMenu->getPositionY() + 25.f);
     btnMenu->setLayout(ColumnLayout::create()
-        ->setGap(4.f)
-        ->setAxisReverse(true)  // first added = top
-        ->setAxisAlignment(AxisAlignment::Center));
+            ->setGap(4.f)
+            ->setAxisReverse(true)
+            ->setCrossAxisOverflow(false)
+            ->setAxisAlignment(AxisAlignment::End));
 
     auto makeBtn = [btnMenu](char const* text, char const* bg, std::function<void()> cb) {
-        auto btn = Button::createWithNode(ButtonSprite::create(text, 50.f, true, "bigFont.fnt", bg, 0.f, .6f), [cb](auto) {
+        auto btn = Button::createWithNode(ButtonSprite::create(text, 80.f, true, "bigFont.fnt", bg, 0.f, .6f), [cb](auto) {
             if (cb) cb();
         });
         btnMenu->addChild(btn);
@@ -88,24 +92,52 @@ bool GuideCell::init(GuideCellState state, CCSprite* icon, std::string title, st
             break;
         case GuideCellState::Admin:
             makeBtn("Delete", "GJ_button_06.png", callbacks.onDelete);
-            makeBtn("Edit", "GJ_button_01.png", callbacks.onEdit);
+            makeBtn("Edit", "GJ_button_04.png", callbacks.onEdit);
+            makeBtn("View", "GJ_button_01.png", callbacks.onView);
             break;
         case GuideCellState::Pending:
             makeBtn("Approve", "GJ_button_02.png", callbacks.onApprove);
             makeBtn("Reject", "GJ_button_06.png", callbacks.onReject);
             makeBtn("View", "GJ_button_01.png", callbacks.onView);
             break;
+        case GuideCellState::Report:
+            makeBtn("Delete", "GJ_button_06.png", callbacks.onDelete);
+            makeBtn("Dismiss", "GJ_button_04.png", callbacks.onDismiss);
+            makeBtn("View", "GJ_button_01.png", callbacks.onView);
+            break;
     }
     btnMenu->updateLayout();
 
-    // star rating, public cells only; a negative rating means "unrated / don't show"
+    if (showReport) {
+        auto strip = NineSlice::create("square02_001.png");
+        strip->setContentSize({this->getContentSize().width - 10.f, REPORT_STRIP});
+        strip->ignoreAnchorPointForPosition(false);
+        strip->setOpacity(100);
+        strip->setAnchorPoint({0.5f, 0.f});
+        this->addChildAtPosition(strip, Anchor::Bottom, {0.f, 4.f}, false);
+
+        int reporterId = report->reporterId;
+        auto name = report->reporterUsername.empty() ? fmt::format("#{}", reporterId) : report->reporterUsername;
+        auto reporterBtn = Button::createWithLabel(fmt::format("Reported by {}", name), "goldFont.fnt", [reporterId](auto) {
+            if (reporterId > 0) ProfilePage::create(reporterId, false)->show();
+        });
+        reporterBtn->setScale(0.5f);
+        reporterBtn->setAnchorPoint({0.f, 0.5f});
+        this->addChildAtPosition(reporterBtn, Anchor::BottomLeft, {16.f, REPORT_STRIP - 12.f}, false);
+
+        auto reason = Label::createRich(report->reason, "chatFont.fnt");
+        reason->setAnchorPoint({0.f, 1.f});
+        reason->setFitBox({310.f, 26.f}, .6f);
+        this->addChildAtPosition(reason, Anchor::BottomLeft, {16.f, REPORT_STRIP - 20.f}, false);
+    }
+
     if (state == GuideCellState::Public && rating >= 0.f) {
         auto stars = GuideRating::create(rating, 0, false);
         stars->setScale(0.6f);
         stars->setAnchorPoint({1.f, 0.5f});
         this->addChildAtPosition(stars, Anchor::TopRight, {-8.f, -12.f}, false);
     }
-    this->addChildAtPosition(btnMenu, Anchor::Right, {-40.f, 0.f}, false);
+    this->addChildAtPosition(btnMenu, Anchor::TopRight, {-40.f, state == GuideCellState::Public ? -20.f : -5.f}, false);
 
     return true;
 }

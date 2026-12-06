@@ -44,7 +44,7 @@ bool RatingGuidePopup::init(int guideId, std::string const& title, std::function
     m_mainLayer->addChildAtPosition(starMenu, Anchor::Center, {0.f, 5.f}, false);
 
     m_submitBtn = Button::createWithNode(
-        ButtonSprite::create(m_submitted ? "Rated" : "Submit", "goldFont.fnt", "GJ_button_01.png", .8f),
+        ButtonSprite::create(m_submitted ? "Already Submitted" : "Submit", "goldFont.fnt", m_submitted ? "GJ_button_04.png" : "GJ_button_01.png", .8f),
         [this](auto) { this->onSubmit(); });
     m_buttonMenu->addChildAtPosition(m_submitBtn, Anchor::Bottom, {0.f, 25.f}, false);
     m_submitBtn->setEnabled(false);
@@ -113,7 +113,8 @@ void RatingGuidePopup::finishSubmit(bool ok, std::string const& error) {
         auto p = m_process;
         m_process = nullptr;
         p->resetCloseCallback();
-        p->removeFromParent();
+        p->setSuccess("Rating submitted!");
+        //p->removeFromParent();
     }
     this->onClose(nullptr);
     if (m_onRated) m_onRated(m_selected);

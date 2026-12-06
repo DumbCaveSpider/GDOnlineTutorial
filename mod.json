@@ -15,6 +15,13 @@
 		"geode.node-ids": ">=v1.23.3",
 		"dankmeme.argon": ">=2.0.0-beta.1"
 	},
+	"resources": {
+        "spritesheets": {
+            "sprite": [
+                "resources/*.png"
+            ]
+        }
+	},
 	"settings": {},
 	"tags": ["online", "enhancement", "utility"],
 		"links": {

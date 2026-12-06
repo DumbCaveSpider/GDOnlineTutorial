@@ -31,6 +31,7 @@ bool SortGuidePopup::init(GuideSort current, std::function<void(GuideSort)> onSe
     m_selected = current;
     m_onSelect = std::move(onSelect);
     this->setTitle("Sort Guides");
+    addSideArt(m_mainLayer, SideArt::All, SideArtStyle::PopupGold, false);
 
     struct Option { GuideSort sort; char const* name; };
     std::vector<Option> left = {
@@ -49,7 +50,7 @@ bool SortGuidePopup::init(GuideSort current, std::function<void(GuideSort)> onSe
     };
 
     constexpr float rowH = 28.f;
-    constexpr float colW = 140.f;
+    constexpr float colW = 150.f;
     auto menu = CCMenu::create();
     menu->setContentSize({colW * 2.f, rowH * 6.f});
 
@@ -67,7 +68,7 @@ bool SortGuidePopup::init(GuideSort current, std::function<void(GuideSort)> onSe
 
             auto label = Label::create(opt.name, "bigFont.fnt");
             label->setAnchorPoint({0.f, 0.5f});
-            label->setLimitLabelWidth(colW - 20.f, 0.7f, 0.1f);
+            label->setLimitLabelWidth(colW - 40.f, 0.4f, 0.1f);
             label->setPosition({x + 30.f, y});
             menu->addChild(label);
             y -= rowH;
@@ -75,13 +76,13 @@ bool SortGuidePopup::init(GuideSort current, std::function<void(GuideSort)> onSe
     };
     addColumn(left, 0.f);
     addColumn(right, colW);
-
-    m_mainLayer->addChildAtPosition(menu, Anchor::Center, {-colW, -rowH * 3.f - 10.f}, false);
+    
+    // hacky way to center the menu
+    m_mainLayer->addChildAtPosition(menu, Anchor::Center, {-colW + 15.f, -rowH * 3.f - 10.f}, false);
     return true;
 }
 
 void SortGuidePopup::select(GuideSort sort) {
-    // radio behaviour: exactly one option stays on, including when the active one is tapped again
     for (auto& [s, toggler] : m_togglers) toggler->setToggled(s == sort);
     if (sort == m_selected) return;
     m_selected = sort;
