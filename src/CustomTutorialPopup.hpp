@@ -24,6 +24,7 @@ protected:
     void onLoaded(web::WebResponse const& res);
     void showTutorial(std::string const& title, std::vector<api::TutorialPage> pages);
     void showPage(size_t index);
+    void showAuthor(std::string const& username, int accountId);
     void onPrev(CCObject*);
     void onNext(CCObject*);
 

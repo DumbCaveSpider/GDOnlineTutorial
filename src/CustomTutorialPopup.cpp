@@ -88,7 +88,17 @@ void CustomTutorialPopup::onLoaded(web::WebResponse const& res) {
     }
 
     auto tutorial = std::move(result).unwrap();
+    this->showAuthor(tutorial.info.username, tutorial.info.accountId);
     this->showTutorial(tutorial.info.title, std::move(tutorial.pages));
+}
+
+void CustomTutorialPopup::showAuthor(std::string const& username, int accountId) {
+    if (username.empty()) return;
+    auto authorBtn = Button::createWithLabel(fmt::format("By {}", username), "goldFont.fnt", [accountId](auto) {
+        if (accountId > 0) ProfilePage::create(accountId, false)->show();
+    });
+    authorBtn->setScale(0.5f);
+    m_mainLayer->addChildAtPosition(authorBtn, Anchor::Top, {0.f, -38.f}, false);
 }
 
 void CustomTutorialPopup::showTutorial(std::string const& title, std::vector<api::TutorialPage> pages) {
@@ -109,8 +119,8 @@ void CustomTutorialPopup::showPage(size_t index) {
     m_page = index;
 
     if (m_content) m_content->removeFromParent();
-    m_content = MDTextArea::create(m_pages[index].content, {370.f, 190.f});
-    m_mainLayer->addChildAtPosition(m_content, Anchor::Center, {0.f, -5.f}, false);
+    m_content = MDTextArea::create(m_pages[index].content, {370.f, 180.f});
+    m_mainLayer->addChildAtPosition(m_content, Anchor::Center, {0.f, -10.f}, false);
 
     m_pageLabel->setString(fmt::format("Page {} / {}", index + 1, m_pages.size()).c_str());
     m_prevBtn->setVisible(index > 0);

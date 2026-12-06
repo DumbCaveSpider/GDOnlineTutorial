@@ -80,7 +80,7 @@ bool CreateTutorialPopup::init(std::string token, std::function<void()> onSubmit
     auto removeBtn = Button::createWithLabel("-", "bigFont.fnt", [this](auto) {
         this->onRemovePage();
     });
-    removeBtn->setColor({ 255, 0, 0 });
+    removeBtn->setColor({255, 0, 0});
     m_mainLayer->addChildAtPosition(removeBtn, Anchor::Left, {20.f, -70.f}, false);
     // page content (markdown)
     m_pageInput = TextInput::createMultiline({350.f, 85.f}, "Page content (Markdown Support)", "chatFont.fnt");
@@ -242,9 +242,18 @@ void CreateTutorialPopup::submit() {
 }
 
 void CreateTutorialPopup::onClose(CCObject* sender) {
-    if (m_emotePicker) {
-        m_emotePicker->onClose(nullptr);
-        m_emotePicker = nullptr;
-    }
-    Popup::onClose(sender);
+    createQuickPopup(
+        "Close",
+        "Are you sure you want to close this popup? Your changes will be lost.",
+        "Cancel",
+        "Close",
+        [this, sender](auto, bool confirmed) {
+            if (confirmed) {
+                if (m_emotePicker) {
+                    m_emotePicker->onClose(nullptr);
+                    m_emotePicker = nullptr;
+                }
+                Popup::onClose(sender);
+            }
+        });
 }

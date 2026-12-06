@@ -41,6 +41,16 @@ bool ImprovedTutorialPopup::init() {
         0.9f);
     m_buttonMenu->addChildAtPosition(infoBtn, Anchor::TopRight, {-20.f, -20.f}, false);
 
+    auto adminBtn = Button::createWithNode(CCSprite::createWithSpriteFrameName("GJ_hammerIcon_001.png"), [this](auto) {
+        if (auto popup = CreateTutorialPopup::create("", [this]() {
+                this->fetchTutorials();
+            })) {
+            popup->show();
+        }
+    });
+    adminBtn->setScale(0.8f);
+    m_buttonMenu->addChildAtPosition(adminBtn, Anchor::TopRight, {-50.f, -20.f}, false);
+
     // add tutorial
     auto addBtn = Button::createWithSpriteFrameName("GJ_plusBtn_001.png", [this](auto) {
         this->startCreateFlow();
