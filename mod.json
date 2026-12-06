@@ -15,5 +15,11 @@
 		"geode.node-ids": ">=v1.23.3",
 		"dankmeme.argon": ">=2.0.0-beta.1"
 	},
-	"settings": {}
+	"settings": {},
+	"tags": ["online", "enhancement", "utility"],
+		"links": {
+		"source": "https://github.com/DumbCaveSpider/GDAccountBackup",
+		"community": "https://discord.gg/gXcppxTNxC",
+		"homepage": "https://arcticwoof.xyz"
+	}
 }

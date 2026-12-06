@@ -12,6 +12,8 @@ namespace api {
         std::string username;
         int pageCount = 0;
         int status = 1;  // 0 pending, 1 approved
+        float rating = 0.f;  // average, 0-5
+        int ratingCount = 0;
     };
 
     struct TutorialPage {

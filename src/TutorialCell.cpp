@@ -1,12 +1,13 @@
 #include <Geode/Geode.hpp>
 #include "TutorialCell.hpp"
 #include "Api.hpp"
+#include "GuideRating.hpp"
 
 using namespace geode::prelude;
 
-TutorialCell* TutorialCell::create(TutorialCellState state, CCSprite* icon, std::string title, std::string description, std::string username, int accountId, TutorialCellCallbacks callbacks) {
+TutorialCell* TutorialCell::create(TutorialCellState state, CCSprite* icon, std::string title, std::string description, std::string username, int accountId, TutorialCellCallbacks callbacks, float rating) {
     auto ret = new TutorialCell();
-    if (ret && ret->init(state, icon, std::move(title), std::move(description), std::move(username), accountId, std::move(callbacks))) {
+    if (ret && ret->init(state, icon, std::move(title), std::move(description), std::move(username), accountId, std::move(callbacks), rating)) {
         ret->autorelease();
         return ret;
     }
@@ -14,7 +15,7 @@ TutorialCell* TutorialCell::create(TutorialCellState state, CCSprite* icon, std:
     return nullptr;
 }
 
-bool TutorialCell::init(TutorialCellState state, CCSprite* icon, std::string title, std::string description, std::string username, int accountId, TutorialCellCallbacks callbacks) {
+bool TutorialCell::init(TutorialCellState state, CCSprite* icon, std::string title, std::string description, std::string username, int accountId, TutorialCellCallbacks callbacks, float rating) {
     if (!CCLayer::init()) return false;
     this->setContentSize({350.f, 90.f});
 
@@ -96,6 +97,14 @@ bool TutorialCell::init(TutorialCellState state, CCSprite* icon, std::string tit
             break;
     }
     btnMenu->updateLayout();
+
+    // star rating, public cells only; a negative rating means "unrated / don't show"
+    if (state == TutorialCellState::Public && rating >= 0.f) {
+        auto stars = GuideRating::create(rating, 0, false);
+        stars->setScale(0.6f);
+        stars->setAnchorPoint({1.f, 0.5f});
+        this->addChildAtPosition(stars, Anchor::TopRight, {-8.f, -12.f}, false);
+    }
     this->addChildAtPosition(btnMenu, Anchor::Right, {-40.f, 0.f}, false);
 
     return true;

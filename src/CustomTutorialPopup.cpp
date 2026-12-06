@@ -1,5 +1,6 @@
 #include "CustomTutorialPopup.hpp"
 #include "CreateTutorialPopup.hpp"
+#include "RatingGuidePopup.hpp"
 #include <dankmeme.argon/argon.hpp>
 
 using namespace geode::prelude;
@@ -102,6 +103,7 @@ void CustomTutorialPopup::onLoaded(web::WebResponse const& res) {
     int myAccountId = GJAccountManager::sharedState()->m_accountID;
     m_editBtn->setVisible(myAccountId > 0 && myAccountId == tutorial.info.accountId);
     this->showAuthor(tutorial.info.username, tutorial.info.accountId);
+    this->showRating(tutorial.info);
     this->showTutorial(tutorial.info.title, std::move(tutorial.pages));
 }
 
@@ -112,6 +114,26 @@ void CustomTutorialPopup::showAuthor(std::string const& username, int accountId)
     });
     authorBtn->setScale(0.5f);
     m_mainLayer->addChildAtPosition(authorBtn, Anchor::Top, {0.f, -38.f}, false);
+}
+
+void CustomTutorialPopup::showRating(api::TutorialInfo const& info) {
+    m_rating = GuideRating::create(info.rating, info.ratingCount);
+    m_rating->setScale(0.8f);
+
+    // tap the stars to rate the guide
+    auto btn = Button::createWithNode(m_rating, [this, id = info.id, title = info.title](auto) {
+        auto popup = RatingGuidePopup::create(id, title, [self = Ref(this)](int stars) {
+            if (!self->m_tutorial) return;
+            auto& info = self->m_tutorial->info;
+            info.rating = (info.rating * info.ratingCount + stars) / (info.ratingCount + 1);
+            info.ratingCount++;
+            self->m_rating->setRating(info.rating, info.ratingCount);
+        });
+        if (popup) popup->show();
+    });
+    if (RatingGuidePopup::hasRated(m_tutorialId)) btn->setEnabled(false);
+    btn->setAnchorPoint({0.f, 0.f});
+    m_buttonMenu->addChildAtPosition(btn, Anchor::BottomLeft, {10.f, 8.f}, false);
 }
 
 void CustomTutorialPopup::showTutorial(std::string const& title, std::vector<api::TutorialPage> pages) {

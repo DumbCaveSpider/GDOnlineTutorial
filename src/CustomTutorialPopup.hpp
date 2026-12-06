@@ -1,6 +1,7 @@
 #pragma once
 #include <Geode/Geode.hpp>
 #include "Api.hpp"
+#include "GuideRating.hpp"
 
 using namespace geode::prelude;
 
@@ -20,6 +21,9 @@ protected:
     async::TaskHolder<Result<std::string>> m_authTask;
     std::optional<api::Tutorial> m_tutorial;  // loaded tutorial, kept for editing
     Button* m_editBtn = nullptr;
+    GuideRating* m_rating = nullptr;
+
+    void showRating(api::TutorialInfo const& info);
 
     bool init(int tutorialId, std::string token);
     bool initPreview(std::string title, std::vector<api::TutorialPage> pages);

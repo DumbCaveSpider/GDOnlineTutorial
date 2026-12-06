@@ -123,7 +123,8 @@ void ImprovedTutorialPopup::displayPage() {
             tutorial.accountId,
             {.onView = [id] {
                 if (auto popup = CustomTutorialPopup::create(id)) popup->show();
-            }});
+            }},
+            tutorial.rating);
         m_list->addCell(cell);
     }
 

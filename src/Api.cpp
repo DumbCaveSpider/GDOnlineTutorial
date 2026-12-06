@@ -41,6 +41,8 @@ namespace api {
         t.username = v["username"].asString().unwrapOr("");
         t.pageCount = v["pageCount"].asInt().unwrapOr(0);
         t.status = static_cast<int>(v["status"].asInt().unwrapOr(1));
+        t.rating = static_cast<float>(v["rating"].asDouble().unwrapOr(0.0));
+        t.ratingCount = static_cast<int>(v["ratingCount"].asInt().unwrapOr(0));
         return t;
     }
 
