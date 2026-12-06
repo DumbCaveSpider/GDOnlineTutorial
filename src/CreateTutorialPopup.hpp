@@ -23,6 +23,7 @@ protected:
     Button* m_nextBtn = nullptr;
     Button* m_submitBtn = nullptr;
     async::TaskHolder<web::WebResponse> m_submitListener;
+    bool m_forceClose = false;
 
     bool init(std::string token, std::function<void()> onSubmitted);
     void updateEmoteButton();

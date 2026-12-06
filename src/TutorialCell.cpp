@@ -3,9 +3,9 @@
 
 using namespace geode::prelude;
 
-TutorialCell* TutorialCell::create(CCSprite* icon, std::string title, std::string description, std::string username, int accountId, std::function<void()> viewCallback) {
+TutorialCell* TutorialCell::create(CCSprite* icon, std::string title, std::string description, std::string username, int accountId, std::function<void()> viewCallback, std::function<void()> deleteCallback) {
     auto ret = new TutorialCell();
-    if (ret && ret->init(icon, title, description, username, accountId, viewCallback)) {
+    if (ret && ret->init(icon, title, description, username, accountId, viewCallback, deleteCallback)) {
         ret->autorelease();
         return ret;
     }
@@ -13,7 +13,7 @@ TutorialCell* TutorialCell::create(CCSprite* icon, std::string title, std::strin
     return nullptr;
 }
 
-bool TutorialCell::init(CCSprite* icon, std::string title, std::string description, std::string username, int accountId, std::function<void()> viewCallback) {
+bool TutorialCell::init(CCSprite* icon, std::string title, std::string description, std::string username, int accountId, std::function<void()> viewCallback, std::function<void()> deleteCallback) {
     if (!CCLayer::init()) return false;
     this->setContentSize({350.f, 90.f});
 
@@ -64,11 +64,18 @@ bool TutorialCell::init(CCSprite* icon, std::string title, std::string descripti
     descShadow->setZOrder(-1);
     this->addChildAtPosition(descShadow, Anchor::Left, {11.f, 4.f}, false);
 
-    // button callback
-    auto viewBtn = Button::createWithNode(ButtonSprite::create("View", "goldFont.fnt", "GJ_button_01.png", .6f), [=](auto) {
+    auto viewBtn = Button::createWithNode(ButtonSprite::create("View", 50.f, true, "goldFont.fnt", "GJ_button_01.png", 0.f, .6f), [=](auto) {
         if (viewCallback) viewCallback();
     });
-    this->addChildAtPosition(viewBtn, Anchor::BottomRight, {-35.f, 20.f}, false);
+    this->addChildAtPosition(viewBtn, Anchor::BottomRight, {-40.f, 20.f}, false);
+
+    // delete button (admin only), above the view button
+    if (deleteCallback) {
+        auto deleteBtn = Button::createWithNode(ButtonSprite::create("Delete", 50.f, true, "goldFont.fnt", "GJ_button_06.png", 0.f, .6f), [=](auto) {
+            deleteCallback();
+        });
+        this->addChildAtPosition(deleteBtn, Anchor::BottomRight, {-40.f, 55.f}, false);
+    }
 
     return true;
 }

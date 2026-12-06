@@ -7,6 +7,18 @@ namespace api {
         return "https://gdtutorial.arcticwoof.xyz";
     }
 
+    void fetchRole(int accountId, std::function<void(int)> callback) {
+        if (accountId <= 0) return callback(0);
+        auto url = fmt::format("{}/getRole?accountid={}", baseUrl(), accountId);
+        async::spawn(web::WebRequest().get(url), [callback = std::move(callback)](web::WebResponse res) {
+            int role = 0;
+            if (res.ok()) {
+                if (auto json = res.json()) role = static_cast<int>((*json)["role"].asInt().unwrapOr(0));
+            }
+            callback(role);
+        });
+    }
+
     static Result<matjson::Value> checkedJson(web::WebResponse const& res) {
         if (!res.ok()) {
             auto body = res.string().unwrapOr("");

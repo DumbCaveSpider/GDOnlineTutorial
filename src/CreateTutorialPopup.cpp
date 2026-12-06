@@ -228,6 +228,7 @@ void CreateTutorialPopup::submit() {
         if (res.ok()) {
             Notification::create("Tutorial submitted!", NotificationIcon::Success)->show();
             if (m_onSubmitted) m_onSubmitted();
+            m_forceClose = true;
             this->onClose(nullptr);
             return;
         }
@@ -242,6 +243,7 @@ void CreateTutorialPopup::submit() {
 }
 
 void CreateTutorialPopup::onClose(CCObject* sender) {
+    if (!m_forceClose) {
     createQuickPopup(
         "Close",
         "Are you sure you want to close this popup? Your changes will be lost.",
@@ -256,4 +258,5 @@ void CreateTutorialPopup::onClose(CCObject* sender) {
                 Popup::onClose(sender);
             }
         });
+    }
 }

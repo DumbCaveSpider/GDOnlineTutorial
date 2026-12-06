@@ -2,6 +2,7 @@
 #include "TutorialCell.hpp"
 #include "CustomTutorialPopup.hpp"
 #include "CreateTutorialPopup.hpp"
+#include "AdminTutorialPopup.hpp"
 #include "Api.hpp"
 #include <cue/Colors.hpp>
 #include <cue/ListBorder.hpp>
@@ -41,15 +42,15 @@ bool ImprovedTutorialPopup::init() {
         0.9f);
     m_buttonMenu->addChildAtPosition(infoBtn, Anchor::TopRight, {-20.f, -20.f}, false);
 
-    auto adminBtn = Button::createWithNode(CCSprite::createWithSpriteFrameName("GJ_hammerIcon_001.png"), [this](auto) {
-        if (auto popup = CreateTutorialPopup::create("", [this]() {
-                this->fetchTutorials();
-            })) {
-            popup->show();
-        }
+    auto adminBtn = Button::createWithNode(CCSprite::createWithSpriteFrameName("GJ_hammerIcon_001.png"), [](auto) {
+        if (auto popup = AdminTutorialPopup::create()) popup->show();
     });
     adminBtn->setScale(0.8f);
+    adminBtn->setVisible(false);  // only for roles 3-5
     m_buttonMenu->addChildAtPosition(adminBtn, Anchor::TopRight, {-50.f, -20.f}, false);
+    api::fetchRole(GJAccountManager::sharedState()->m_accountID, [adminBtn = Ref(adminBtn)](int role) {
+        adminBtn->setVisible(api::isAdminRole(role));
+    });
 
     // add tutorial
     auto addBtn = Button::createWithSpriteFrameName("GJ_plusBtn_001.png", [this](auto) {
@@ -57,8 +58,13 @@ bool ImprovedTutorialPopup::init() {
     });
     m_buttonMenu->addChildAtPosition(addBtn, Anchor::BottomRight, CCPointZero, false);
 
+    auto refreshBtn = Button::createWithSpriteFrameName("GJ_updateBtn_001.png", [this](auto) {
+        this->fetchTutorials();
+    });
+    m_buttonMenu->addChildAtPosition(refreshBtn, Anchor::BottomLeft, CCPointZero, false);
+
     m_spinner = LoadingSpinner::create(60.f);
-    m_mainLayer->addChildAtPosition(m_spinner, Anchor::Center, {0.f, -40.f}, false);
+    m_mainLayer->addChildAtPosition(m_spinner, Anchor::Center, CCPointZero, false);
 
     m_statusLabel = Label::create("Failed to load tutorials", "bigFont.fnt");
     m_statusLabel->setScale(0.4f);
@@ -154,7 +160,6 @@ void ImprovedTutorialPopup::onTutorialsLoaded(web::WebResponse const& res) {
 
     auto page = std::move(result).unwrap();
     m_totalPages = static_cast<size_t>(page.totalPages);
-    // page went out of range (e.g. tutorials were deleted): jump to the last page
     if (page.tutorials.empty() && m_page > 0 && m_page >= m_totalPages) {
         return this->showPage(m_totalPages - 1);
     }

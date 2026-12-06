@@ -32,6 +32,12 @@ namespace api {
 
     std::string baseUrl();
 
+    //0 user, 1 supporter, 2 staff, 3 admin, 4 owner (5 reserved)
+    constexpr int ROLE_ADMIN = 3;
+    inline bool isAdminRole(int role) { return role >= ROLE_ADMIN && role <= 5; }
+
+    void fetchRole(int accountId, std::function<void(int)> callback);
+
     EmoteSprite* createEmoteSprite(std::string const& emote);
 
     geode::Result<TutorialListPage> parseTutorialList(geode::utils::web::WebResponse const& res);
