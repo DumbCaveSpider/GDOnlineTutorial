@@ -12,7 +12,7 @@ static constexpr size_t MAX_PAGE_SIZE = 64 * 1024;
 
 CreateTutorialPopup* CreateTutorialPopup::create(std::string token, std::function<void()> onSubmitted) {
     auto ret = new CreateTutorialPopup();
-    if (ret && ret->init(std::move(token), std::move(onSubmitted))) {
+    if (ret && ret->init(CreateTutorialMode::Create, std::move(token), std::move(onSubmitted), nullptr)) {
         ret->autorelease();
         return ret;
     }
@@ -20,13 +20,31 @@ CreateTutorialPopup* CreateTutorialPopup::create(std::string token, std::functio
     return nullptr;
 }
 
-bool CreateTutorialPopup::init(std::string token, std::function<void()> onSubmitted) {
+CreateTutorialPopup* CreateTutorialPopup::createEdit(std::string token, api::Tutorial const& tutorial, std::function<void()> onSaved, bool backToPending) {
+    auto ret = new CreateTutorialPopup();
+    ret->m_backToPending = backToPending;
+    if (ret && ret->init(CreateTutorialMode::Edit, std::move(token), std::move(onSaved), &tutorial)) {
+        ret->autorelease();
+        return ret;
+    }
+    delete ret;
+    return nullptr;
+}
+
+bool CreateTutorialPopup::init(CreateTutorialMode mode, std::string token, std::function<void()> onSubmitted, api::Tutorial const* existing) {
     if (!Popup::init(420.f, 280.f, "GJ_square02.png")) return false;
+    m_mode = mode;
     m_token = std::move(token);
     m_onSubmitted = std::move(onSubmitted);
-    m_pages.push_back("");
+    bool editing = mode == CreateTutorialMode::Edit && existing;
+    if (editing) {
+        m_editId = existing->info.id;
+        m_emote = existing->info.emote;
+        for (auto const& p : existing->pages) m_pages.push_back(p.content);
+    }
+    if (m_pages.empty()) m_pages.push_back("");
 
-    this->setTitle("Create Tutorial");
+    this->setTitle(editing ? "Edit Tutorial" : "Create Tutorial");
     m_title->setFont("bigFont.fnt");
     addSideArt(m_mainLayer, SideArt::All, SideArtStyle::PopupGold, false);
 
@@ -38,7 +56,7 @@ bool CreateTutorialPopup::init(std::string token, std::function<void()> onSubmit
     this->updateEmoteButton();
 
     // preview
-    auto previewBtn = Button::createWithNode(ButtonSprite::create("Preview", "goldFont.fnt", "GJ_button_03.png", 1.f), [this](auto) {
+    auto previewBtn = Button::createWithNode(ButtonSprite::create("Preview", "bigFont.fnt", "GJ_button_03.png", 1.f), [this](auto) {
         this->onPreview();
     });
     previewBtn->setScale(0.8f);
@@ -50,12 +68,14 @@ bool CreateTutorialPopup::init(std::string token, std::function<void()> onSubmit
     m_titleInput->setDisplayEmojis(true);
     m_titleInput->setMaxCharCount(MAX_TITLE);
     m_mainLayer->addChildAtPosition(m_titleInput, Anchor::Top, {-80.f, -60.f}, false);
+    if (editing) m_titleInput->setString(existing->info.title);
 
     // description
     m_descInput = TextInput::createMultiline({380.f, 40.f}, "Description", "chatFont.fnt");
     m_descInput->setCommonFilter(CommonFilter::Any);
     m_descInput->setMaxCharCount(MAX_DESC);
     m_mainLayer->addChildAtPosition(m_descInput, Anchor::Top, {0.f, -105.f}, false);
+    if (editing) m_descInput->setString(existing->info.description);
 
     auto prevSpr = CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png");
     prevSpr->setScale(0.7f);
@@ -101,7 +121,7 @@ bool CreateTutorialPopup::init(std::string token, std::function<void()> onSubmit
     menu->setContentSize({400.f, 30.f});
     menu->setLayout(RowLayout::create()->setGap(8.f));
 
-    m_submitBtn = Button::createWithNode(ButtonSprite::create("Submit", "goldFont.fnt", "GJ_button_01.png", 1.f), [this](auto) {
+    m_submitBtn = Button::createWithNode(ButtonSprite::create(editing ? "Save" : "Submit", "bigFont.fnt", "GJ_button_01.png", 1.f), [this](auto) {
         this->onSubmit();
     });
     menu->addChild(m_submitBtn);
@@ -113,8 +133,7 @@ bool CreateTutorialPopup::init(std::string token, std::function<void()> onSubmit
 }
 
 void CreateTutorialPopup::updateEmoteButton() {
-    auto emote = api::createEmoteSprite(m_emote.empty() ? "particle:53" : m_emote);
-    if (!emote) emote = api::createEmoteSprite("particle:53");
+    auto emote = api::createEmoteSprite(m_emote);  // empty -> default "easy"
     CCNode* top = emote;
     if (emote)
         emote->fitToHeight(22.f, 1.f);  // fit inside the circle
@@ -198,11 +217,15 @@ void CreateTutorialPopup::onSubmit() {
             return;
         }
     }
+    bool editing = m_mode == CreateTutorialMode::Edit;
     createQuickPopup(
-        "Submit Tutorial",
-        fmt::format("Submit <cy>{}</c> with <cg>{}</c> page(s)?", title, m_pages.size()),
+        editing ? "Save Tutorial" : "Submit Tutorial",
+        editing
+            ? fmt::format("Save changes to <cy>{}</c> ({} page(s))?{}", title, m_pages.size(),
+                  m_backToPending ? "\nIt will be <co>pending</c> again until a moderator approves it." : "")
+            : fmt::format("Submit <cy>{}</c> with <cg>{}</c> page(s)?\nIt will be <co>pending</c> until a moderator approves it.", title, m_pages.size()),
         "Cancel",
-        "Submit",
+        editing ? "Save" : "Submit",
         [this](auto, bool confirmed) {
             if (confirmed) this->submit();
         });
@@ -223,10 +246,12 @@ void CreateTutorialPopup::submit() {
     auto req = web::WebRequest();
     req.header("Authorization", "Bearer " + m_token);
     req.bodyJSON(body);
-    m_submitListener.spawn(req.post(api::baseUrl() + "/uploadTutorial"), [this](web::WebResponse res) {
+    bool editing = m_mode == CreateTutorialMode::Edit;
+    auto url = editing ? fmt::format("{}/editTutorial?id={}", api::baseUrl(), m_editId) : api::baseUrl() + "/uploadTutorial";
+    m_submitListener.spawn(req.post(url), [this, editing](web::WebResponse res) {
         m_submitBtn->setEnabled(true);
         if (res.ok()) {
-            Notification::create("Tutorial submitted!", NotificationIcon::Success)->show();
+            Notification::create(editing ? (m_backToPending ? "Tutorial saved and sent for review!" : "Tutorial saved!") : "Tutorial submitted for review!", NotificationIcon::Success)->show();
             if (m_onSubmitted) m_onSubmitted();
             m_forceClose = true;
             this->onClose(nullptr);
@@ -238,15 +263,22 @@ void CreateTutorialPopup::submit() {
         if (auto json = res.json(); json && (*json)["error"].isString()) {
             msg = (*json)["error"].asString().unwrap();
         }
-        FLAlertLayer::create("Submit Failed", msg, "OK")->show();
+        FLAlertLayer::create(editing ? "Save Failed" : "Submit Failed", msg, "OK")->show();
     });
 }
 
 void CreateTutorialPopup::onClose(CCObject* sender) {
-    if (!m_forceClose) {
+    if (m_forceClose) {
+        if (m_emotePicker) {
+            m_emotePicker->onClose(nullptr);
+            m_emotePicker = nullptr;
+        }
+        return Popup::onClose(sender);
+    }
+    {
     createQuickPopup(
-        "Close",
-        "Are you sure you want to close this popup? Your changes will be lost.",
+        "Unsaved Changes",
+        "Are you sure you want to <cr>close this popup</c>?\n<cy>Your changes will be lost</c>.",
         "Cancel",
         "Close",
         [this, sender](auto, bool confirmed) {

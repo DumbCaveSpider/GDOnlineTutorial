@@ -40,6 +40,7 @@ namespace api {
         t.accountId = v["accountid"].asInt().unwrapOr(0);
         t.username = v["username"].asString().unwrapOr("");
         t.pageCount = v["pageCount"].asInt().unwrapOr(0);
+        t.status = static_cast<int>(v["status"].asInt().unwrapOr(1));
         return t;
     }
 
@@ -54,7 +55,7 @@ namespace api {
         return Ok(std::move(out));
     }
 
-    EmoteSprite* createEmoteSprite(std::string const& emote) {
+    static EmoteSprite* createEmoteSpriteRaw(std::string const& emote) {
         if (emote.empty()) return nullptr;
         if (emote.starts_with("particle:")) {
             auto index = numFromString<unsigned int>(emote.substr(9));
@@ -66,6 +67,11 @@ namespace api {
             return nullptr;
         }
         return EmoteSprite::createWithName(emote);
+    }
+
+    EmoteSprite* createEmoteSprite(std::string const& emote) {
+        if (auto spr = createEmoteSpriteRaw(emote)) return spr;
+        return createEmoteSpriteRaw(DEFAULT_EMOTE);
     }
 
     Result<Tutorial> parseTutorial(web::WebResponse const& res) {

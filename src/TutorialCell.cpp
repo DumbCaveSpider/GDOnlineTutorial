@@ -1,11 +1,12 @@
 #include <Geode/Geode.hpp>
 #include "TutorialCell.hpp"
+#include "Api.hpp"
 
 using namespace geode::prelude;
 
-TutorialCell* TutorialCell::create(CCSprite* icon, std::string title, std::string description, std::string username, int accountId, std::function<void()> viewCallback, std::function<void()> deleteCallback) {
+TutorialCell* TutorialCell::create(TutorialCellState state, CCSprite* icon, std::string title, std::string description, std::string username, int accountId, TutorialCellCallbacks callbacks) {
     auto ret = new TutorialCell();
-    if (ret && ret->init(icon, title, description, username, accountId, viewCallback, deleteCallback)) {
+    if (ret && ret->init(state, icon, std::move(title), std::move(description), std::move(username), accountId, std::move(callbacks))) {
         ret->autorelease();
         return ret;
     }
@@ -13,13 +14,14 @@ TutorialCell* TutorialCell::create(CCSprite* icon, std::string title, std::strin
     return nullptr;
 }
 
-bool TutorialCell::init(CCSprite* icon, std::string title, std::string description, std::string username, int accountId, std::function<void()> viewCallback, std::function<void()> deleteCallback) {
+bool TutorialCell::init(TutorialCellState state, CCSprite* icon, std::string title, std::string description, std::string username, int accountId, TutorialCellCallbacks callbacks) {
     if (!CCLayer::init()) return false;
     this->setContentSize({350.f, 90.f});
 
-    // icon
+    // icon: always present, falls back to the default emote
     auto lazy = typeinfo_cast<LazySprite*>(icon);
-    bool hasIcon = icon && (!lazy || lazy->isLoaded());
+    if (!icon || (lazy && !lazy->isLoaded())) icon = api::createEmoteSprite(api::DEFAULT_EMOTE);
+    bool hasIcon = icon != nullptr;
     if (hasIcon) {
         auto iconBox = CCNode::create();
         iconBox->setContentSize({25.f, 25.f});
@@ -36,7 +38,7 @@ bool TutorialCell::init(CCSprite* icon, std::string title, std::string descripti
     // title
     auto label = Label::createRich(title, "bigFont.fnt");
     label->setAnchorPoint({0.f, 0.5f});
-    label->setLimitLabelWidth(240.f, 0.75f, 0.1f);
+    label->setLimitLabelWidth(hasIcon ? 200.f : 240.f, 0.75f, 0.1f);
     this->addChildAtPosition(label, Anchor::TopLeft, {hasIcon ? 45.f : 10.f, -15.f}, false);
 
     // author
@@ -64,18 +66,37 @@ bool TutorialCell::init(CCSprite* icon, std::string title, std::string descripti
     descShadow->setZOrder(-1);
     this->addChildAtPosition(descShadow, Anchor::Left, {11.f, 4.f}, false);
 
-    auto viewBtn = Button::createWithNode(ButtonSprite::create("View", 50.f, true, "goldFont.fnt", "GJ_button_01.png", 0.f, .6f), [=](auto) {
-        if (viewCallback) viewCallback();
-    });
-    this->addChildAtPosition(viewBtn, Anchor::BottomRight, {-40.f, 20.f}, false);
+    // action buttons, stacked top to bottom
+    auto btnMenu = CCMenu::create();
+    btnMenu->setContentSize({60.f, 80.f});
+    btnMenu->setLayout(ColumnLayout::create()
+        ->setGap(4.f)
+        ->setAxisReverse(true)  // first added = top
+        ->setAxisAlignment(AxisAlignment::Center));
 
-    // delete button (admin only), above the view button
-    if (deleteCallback) {
-        auto deleteBtn = Button::createWithNode(ButtonSprite::create("Delete", 50.f, true, "goldFont.fnt", "GJ_button_06.png", 0.f, .6f), [=](auto) {
-            deleteCallback();
+    auto makeBtn = [btnMenu](char const* text, char const* bg, std::function<void()> cb) {
+        auto btn = Button::createWithNode(ButtonSprite::create(text, 50.f, true, "bigFont.fnt", bg, 0.f, .6f), [cb](auto) {
+            if (cb) cb();
         });
-        this->addChildAtPosition(deleteBtn, Anchor::BottomRight, {-40.f, 55.f}, false);
+        btnMenu->addChild(btn);
+    };
+
+    switch (state) {
+        case TutorialCellState::Public:
+            makeBtn("View", "GJ_button_01.png", callbacks.onView);
+            break;
+        case TutorialCellState::Admin:
+            makeBtn("Delete", "GJ_button_06.png", callbacks.onDelete);
+            makeBtn("Edit", "GJ_button_01.png", callbacks.onEdit);
+            break;
+        case TutorialCellState::Pending:
+            makeBtn("Approve", "GJ_button_02.png", callbacks.onApprove);
+            makeBtn("Reject", "GJ_button_06.png", callbacks.onReject);
+            makeBtn("View", "GJ_button_01.png", callbacks.onView);
+            break;
     }
+    btnMenu->updateLayout();
+    this->addChildAtPosition(btnMenu, Anchor::Right, {-40.f, 0.f}, false);
 
     return true;
 }

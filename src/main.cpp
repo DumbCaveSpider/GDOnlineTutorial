@@ -12,8 +12,8 @@ class $modify(HookOptionsLayer, OptionsLayer) {
         auto label = findFirstChildRecursive<CCLabelBMFont>(help, [](CCLabelBMFont*) { return true; });
         if (!label) return;
 
-        label->setString("Online Tutorial");
-        label->limitLabelWidth(200.f, .65f, .5f);
+        label->setString("Online Guide");
+        label->setScale(0.8f);
     }
     void onHelp(CCObject* sender) {
         ImprovedTutorialPopup::create()->show();

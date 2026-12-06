@@ -1,11 +1,20 @@
 #pragma once
 #include <Geode/Geode.hpp>
 #include <Geode/utils/web.hpp>
+#include "Api.hpp"
 
 using namespace geode::prelude;
 
+enum class CreateTutorialMode {
+    Create,  // POST /uploadTutorial
+    Edit,    // POST /editTutorial?id=N
+};
+
 class CreateTutorialPopup : public Popup, public EmotePickerDelegate {
 protected:
+    CreateTutorialMode m_mode = CreateTutorialMode::Create;
+    int m_editId = 0;
+    bool m_backToPending = false;  // Edit mode: saving re-submits for review
     std::string m_token;
     std::function<void()> m_onSubmitted;
 
@@ -25,7 +34,7 @@ protected:
     async::TaskHolder<web::WebResponse> m_submitListener;
     bool m_forceClose = false;
 
-    bool init(std::string token, std::function<void()> onSubmitted);
+    bool init(CreateTutorialMode mode, std::string token, std::function<void()> onSubmitted, api::Tutorial const* existing);
     void updateEmoteButton();
     void showPage(size_t index);
     void onAddPage();
@@ -42,5 +51,8 @@ public:
     /// @param token Argon token, already validated by the server's /auth endpoint
     /// @param onSubmitted Called after a successful upload (e.g. to refresh the list)
     static CreateTutorialPopup* create(std::string token, std::function<void()> onSubmitted = nullptr);
+    /// Opens the editor pre-filled with an existing tutorial; saving calls /editTutorial.
+    /// @param backToPending true when the editor is the owner (not an admin): the server puts the tutorial back into review
+    static CreateTutorialPopup* createEdit(std::string token, api::Tutorial const& tutorial, std::function<void()> onSaved = nullptr, bool backToPending = false);
     void onClose(CCObject* sender) override;
 };

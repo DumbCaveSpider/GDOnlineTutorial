@@ -17,8 +17,11 @@ protected:
     Button* m_prevBtn = nullptr;
     Button* m_nextBtn = nullptr;
     async::TaskHolder<web::WebResponse> m_listener;
+    async::TaskHolder<Result<std::string>> m_authTask;
+    std::optional<api::Tutorial> m_tutorial;  // loaded tutorial, kept for editing
+    Button* m_editBtn = nullptr;
 
-    bool init(int tutorialId);
+    bool init(int tutorialId, std::string token);
     bool initPreview(std::string title, std::vector<api::TutorialPage> pages);
     bool setupUI();
     void onLoaded(web::WebResponse const& res);
@@ -27,9 +30,11 @@ protected:
     void showAuthor(std::string const& username, int accountId);
     void onPrev(CCObject*);
     void onNext(CCObject*);
+    void onEdit();
 
 public:
-    static CustomTutorialPopup* create(int tutorialId);
+    /// @param token Optional Argon token; needed to view pending tutorials (owner/admin only)
+    static CustomTutorialPopup* create(int tutorialId, std::string token = "");
     /// Shows local, unsaved pages (used by CreateTutorialPopup's preview button). No network request.
     static CustomTutorialPopup* createPreview(std::string title, std::vector<api::TutorialPage> pages);
 };

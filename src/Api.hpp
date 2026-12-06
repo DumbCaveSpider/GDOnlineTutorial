@@ -11,6 +11,7 @@ namespace api {
         int accountId = 0;
         std::string username;
         int pageCount = 0;
+        int status = 1;  // 0 pending, 1 approved
     };
 
     struct TutorialPage {
@@ -38,6 +39,9 @@ namespace api {
 
     void fetchRole(int accountId, std::function<void(int)> callback);
 
+    /// Emote used when a tutorial has none (the server also falls back to this)
+    constexpr char const* DEFAULT_EMOTE = "easy";
+    /// Creates the emote; an empty or unknown emote falls back to DEFAULT_EMOTE.
     EmoteSprite* createEmoteSprite(std::string const& emote);
 
     geode::Result<TutorialListPage> parseTutorialList(geode::utils::web::WebResponse const& res);

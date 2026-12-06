@@ -25,7 +25,7 @@ ImprovedTutorialPopup* ImprovedTutorialPopup::create() {
 bool ImprovedTutorialPopup::init() {
     if (!Popup::init(420.f, 260.f, "GJ_square02.png")) return false;
 
-    this->setTitle("Online Tutorial");
+    this->setTitle("Online Guide");
 
     CCSize listSize = {350.f, 200.f};
     auto winSize = CCDirector::sharedDirector()->getWinSize();
@@ -37,7 +37,7 @@ bool ImprovedTutorialPopup::init() {
     m_mainLayer->addChildAtPosition(scrollBar, Anchor::Right, {-30.f, -10.f}, false);
 
     auto infoBtn = InfoAlertButton::create(
-        "Online Tutorial Info",
+        "Online Guide Info",
         "You can find user-created tutorials for Geometry Dash here! You can find guides, tutorials and many more!",
         0.9f);
     m_buttonMenu->addChildAtPosition(infoBtn, Anchor::TopRight, {-20.f, -20.f}, false);
@@ -105,8 +105,8 @@ void ImprovedTutorialPopup::displayPage() {
 
     // vanilla tutorial cell, pinned to the first page
     if (m_page == 0) {
-        auto cell = TutorialCell::create(CCSprite::createWithSpriteFrameName("particle_213_001.png"), "How To Play", "Original tutorial by RobTop Games. Teaches the outdated basics of the game.", "RobTop", 71, [=]() {
-            TutorialLayer::create()->show();
+        auto cell = TutorialCell::create(TutorialCellState::Public, CCSprite::createWithSpriteFrameName("particle_213_001.png"), "How To Play", "Original tutorial by RobTop Games. Teaches the outdated basics of the game.", "RobTop", 71, {
+            .onView = [] { TutorialLayer::create()->show(); },
         });
         m_list->addCell(cell);
     }
@@ -115,14 +115,15 @@ void ImprovedTutorialPopup::displayPage() {
         int id = tutorial.id;
         CCSprite* icon = api::createEmoteSprite(tutorial.emote);
         auto cell = TutorialCell::create(
+            TutorialCellState::Public,
             icon,
             tutorial.title,
             tutorial.description,
             tutorial.username,
             tutorial.accountId,
-            [id]() {
+            {.onView = [id] {
                 if (auto popup = CustomTutorialPopup::create(id)) popup->show();
-            });
+            }});
         m_list->addCell(cell);
     }
 

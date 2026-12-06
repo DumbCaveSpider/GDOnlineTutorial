@@ -1,10 +1,12 @@
 #include "CustomTutorialPopup.hpp"
+#include "CreateTutorialPopup.hpp"
+#include <dankmeme.argon/argon.hpp>
 
 using namespace geode::prelude;
 
-CustomTutorialPopup* CustomTutorialPopup::create(int tutorialId) {
+CustomTutorialPopup* CustomTutorialPopup::create(int tutorialId, std::string token) {
     auto ret = new CustomTutorialPopup();
-    if (ret && ret->init(tutorialId)) {
+    if (ret && ret->init(tutorialId, std::move(token))) {
         ret->autorelease();
         return ret;
     }
@@ -22,12 +24,14 @@ CustomTutorialPopup* CustomTutorialPopup::createPreview(std::string title, std::
     return nullptr;
 }
 
-bool CustomTutorialPopup::init(int tutorialId) {
+bool CustomTutorialPopup::init(int tutorialId, std::string token) {
     if (!this->setupUI()) return false;
     m_tutorialId = tutorialId;
 
     auto url = fmt::format("{}/getTutorial?id={}", api::baseUrl(), tutorialId);
-    m_listener.spawn(web::WebRequest().get(url), [this](web::WebResponse res) {
+    auto req = web::WebRequest();
+    if (!token.empty()) req.header("Authorization", "Bearer " + token);
+    m_listener.spawn(req.get(url), [this](web::WebResponse res) {
         this->onLoaded(res);
     });
 
@@ -73,6 +77,12 @@ bool CustomTutorialPopup::setupUI() {
     m_prevBtn->setVisible(false);
     m_nextBtn->setVisible(false);
 
+    // edit, only shown to the tutorial's owner once it has loaded
+    auto editBtn = Button::createWithSpriteFrameName("GJ_viewLevelsBtn_001.png", [this](auto) { this->onEdit(); });
+    editBtn->setVisible(false);
+    m_buttonMenu->addChildAtPosition(editBtn, Anchor::BottomRight, CCPointZero, false);
+    m_editBtn = editBtn;
+
     return true;
 }
 
@@ -88,6 +98,9 @@ void CustomTutorialPopup::onLoaded(web::WebResponse const& res) {
     }
 
     auto tutorial = std::move(result).unwrap();
+    m_tutorial = tutorial;
+    int myAccountId = GJAccountManager::sharedState()->m_accountID;
+    m_editBtn->setVisible(myAccountId > 0 && myAccountId == tutorial.info.accountId);
     this->showAuthor(tutorial.info.username, tutorial.info.accountId);
     this->showTutorial(tutorial.info.title, std::move(tutorial.pages));
 }
@@ -133,4 +146,21 @@ void CustomTutorialPopup::onPrev(CCObject*) {
 
 void CustomTutorialPopup::onNext(CCObject*) {
     this->showPage(m_page + 1);
+}
+
+void CustomTutorialPopup::onEdit() {
+    if (!m_tutorial) return;
+    m_editBtn->setEnabled(false);
+    m_authTask.spawn(argon::startAuth(), [this](Result<std::string> res) {
+        m_editBtn->setEnabled(true);
+        if (res.isErr()) {
+            FLAlertLayer::create("Error", fmt::format("Argon authentication failed:\n{}", res.unwrapErr()), "OK")->show();
+            return;
+        }
+        // owner edits go back to pending review
+        auto popup = CreateTutorialPopup::createEdit(std::move(res).unwrap(), *m_tutorial, [self = Ref(this)] {
+            self->onClose(nullptr);
+        }, true);
+        if (popup) popup->show();
+    });
 }
