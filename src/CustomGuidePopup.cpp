@@ -30,7 +30,7 @@ bool CustomGuidePopup::init(int guideId, std::string token) {
     if (!this->setupUI()) return false;
     m_guideId = guideId;
 
-    auto url = fmt::format("{}/getTutorial?id={}", api::baseUrl(), guideId);
+    auto url = fmt::format("{}/getGuide?id={}", api::baseUrl(), guideId);
     auto req = web::WebRequest();
     if (!token.empty()) req.header("Authorization", "Bearer " + token);
     m_listener.spawn(req.get(url), [this](web::WebResponse res) {

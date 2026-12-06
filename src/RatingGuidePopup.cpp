@@ -87,7 +87,7 @@ void RatingGuidePopup::onSubmit() {
         auto req = web::WebRequest();
         req.header("Authorization", "Bearer " + res.unwrap());
         req.bodyJSON(matjson::makeObject({{"id", m_guideId}, {"rating", m_selected}}));
-        m_submitTask.spawn(req.post(api::baseUrl() + "/rateTutorial"), [this](web::WebResponse res) {
+        m_submitTask.spawn(req.post(api::baseUrl() + "/rateGuide"), [this](web::WebResponse res) {
             if (!res.ok()) {
                 auto err = res.json().andThen([](auto j) { return j["error"].asString(); }).unwrapOr(fmt::format("HTTP {}", res.code()));
                 return this->finishSubmit(false, err);

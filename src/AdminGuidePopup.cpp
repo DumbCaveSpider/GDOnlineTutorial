@@ -105,7 +105,7 @@ void AdminGuidePopup::fetchPage(size_t page) {
     m_statusLabel->setVisible(false);
 
     if (m_tab == Tab::Public) {
-        auto url = fmt::format("{}/getTutorials?page={}", api::baseUrl(), page);
+        auto url = fmt::format("{}/getGuides?page={}", api::baseUrl(), page);
         m_listener.spawn(web::WebRequest().get(url), [this](web::WebResponse res) { this->onLoaded(res); });
         return;
     }
@@ -113,7 +113,7 @@ void AdminGuidePopup::fetchPage(size_t page) {
     this->withToken([this, page] {
         auto req = web::WebRequest();
         req.header("Authorization", "Bearer " + m_token);
-        auto url = fmt::format("{}/getPendingTutorials?page={}", api::baseUrl(), page);
+        auto url = fmt::format("{}/getPendingGuides?page={}", api::baseUrl(), page);
         m_listener.spawn(req.get(url), [this](web::WebResponse res) { this->onLoaded(res); });
     });
 }
@@ -156,15 +156,15 @@ void AdminGuidePopup::rebuildList() {
         };
         if (pending) {
             callbacks.onApprove = [this, info] {
-                this->moderate(info, "Approve", "POST", "approveTutorial", "Guide approved");
+                this->moderate(info, "Approve", "POST", "approveGuide", "Guide approved");
             };
             callbacks.onReject = [this, info] {
-                this->moderate(info, "Reject", "POST", "rejectTutorial", "Guide rejected");
+                this->moderate(info, "Reject", "POST", "rejectGuide", "Guide rejected");
             };
         } else {
             callbacks.onEdit = [this, id] { this->openEditor(id); };
             callbacks.onDelete = [this, info] {
-                this->moderate(info, "Delete", "DELETE", "deleteTutorial", "Guide deleted");
+                this->moderate(info, "Delete", "DELETE", "deleteGuide", "Guide deleted");
             };
         }
 
@@ -225,7 +225,7 @@ void AdminGuidePopup::openEditor(int id) {
     this->withToken([this, id] {
         auto req = web::WebRequest();
         req.header("Authorization", "Bearer " + m_token);
-        auto url = fmt::format("{}/getTutorial?id={}", api::baseUrl(), id);
+        auto url = fmt::format("{}/getGuide?id={}", api::baseUrl(), id);
         m_actionTask.spawn(req.get(url), [this](web::WebResponse res) {
             auto result = api::parseGuide(res);
             if (!result) {

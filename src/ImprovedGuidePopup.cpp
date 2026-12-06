@@ -152,7 +152,7 @@ void ImprovedGuidePopup::fetchGuides() {
     m_nextPageBtn->setVisible(false);
     m_spinner->setVisible(true);
     m_statusLabel->setVisible(false);
-    auto url = fmt::format("{}/getTutorials?page={}&sort={}", api::baseUrl(), m_page, guideSortQuery(m_sort));
+    auto url = fmt::format("{}/getGuides?page={}&sort={}", api::baseUrl(), m_page, guideSortQuery(m_sort));
     m_listener.spawn(web::WebRequest().get(url), [this](web::WebResponse res) {
         this->onGuidesLoaded(res);
     });

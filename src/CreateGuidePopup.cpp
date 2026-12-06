@@ -247,7 +247,7 @@ void CreateGuidePopup::submit() {
     req.header("Authorization", "Bearer " + m_token);
     req.bodyJSON(body);
     bool editing = m_mode == CreateGuideMode::Edit;
-    auto url = editing ? fmt::format("{}/editTutorial?id={}", api::baseUrl(), m_editId) : api::baseUrl() + "/uploadTutorial";
+    auto url = editing ? fmt::format("{}/editGuide?id={}", api::baseUrl(), m_editId) : api::baseUrl() + "/uploadGuide";
     m_submitListener.spawn(req.post(url), [this, editing](web::WebResponse res) {
         m_submitBtn->setEnabled(true);
         if (res.ok()) {

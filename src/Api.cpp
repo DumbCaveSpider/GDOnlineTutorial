@@ -48,9 +48,9 @@ namespace api {
 
     Result<GuideListPage> parseGuideList(web::WebResponse const& res) {
         GEODE_UNWRAP_INTO(auto json, checkedJson(res));
-        if (!json.isObject() || !json["tutorials"].isArray()) return Err("Invalid response from server");
+        if (!json.isObject() || !json["guides"].isArray()) return Err("Invalid response from server");
         GuideListPage out;
-        for (auto const& v : json["tutorials"]) out.guides.push_back(parseInfo(v));
+        for (auto const& v : json["guides"]) out.guides.push_back(parseInfo(v));
         out.page = static_cast<int>(json["page"].asInt().unwrapOr(0));
         out.totalPages = std::max(1, static_cast<int>(json["totalPages"].asInt().unwrapOr(1)));
         out.total = static_cast<int>(json["total"].asInt().unwrapOr(0));

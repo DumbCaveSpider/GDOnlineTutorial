@@ -67,7 +67,7 @@ bool SortGuidePopup::init(GuideSort current, std::function<void(GuideSort)> onSe
 
             auto label = Label::create(opt.name, "bigFont.fnt");
             label->setAnchorPoint({0.f, 0.5f});
-            label->setScale(0.45f);
+            label->setLimitLabelWidth(colW - 20.f, 0.7f, 0.1f);
             label->setPosition({x + 30.f, y});
             menu->addChild(label);
             y -= rowH;
