@@ -19,11 +19,16 @@ protected:
     async::TaskHolder<web::WebResponse> m_listener;
 
     bool init(int tutorialId);
+    bool initPreview(std::string title, std::vector<api::TutorialPage> pages);
+    bool setupUI();
     void onLoaded(web::WebResponse const& res);
+    void showTutorial(std::string const& title, std::vector<api::TutorialPage> pages);
     void showPage(size_t index);
     void onPrev(CCObject*);
     void onNext(CCObject*);
 
 public:
     static CustomTutorialPopup* create(int tutorialId);
+    /// Shows local, unsaved pages (used by CreateTutorialPopup's preview button). No network request.
+    static CustomTutorialPopup* createPreview(std::string title, std::vector<api::TutorialPage> pages);
 };

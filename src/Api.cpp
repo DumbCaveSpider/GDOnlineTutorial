@@ -24,6 +24,7 @@ namespace api {
         t.id = v["id"].asInt().unwrapOr(0);
         t.title = v["title"].asString().unwrapOr("");
         t.description = v["description"].asString().unwrapOr("");
+        t.emote = v["emote"].asString().unwrapOr("");
         t.accountId = v["accountid"].asInt().unwrapOr(0);
         t.username = v["username"].asString().unwrapOr("");
         t.pageCount = v["pageCount"].asInt().unwrapOr(0);

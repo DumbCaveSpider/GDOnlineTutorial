@@ -12,9 +12,37 @@ CustomTutorialPopup* CustomTutorialPopup::create(int tutorialId) {
     return nullptr;
 }
 
+CustomTutorialPopup* CustomTutorialPopup::createPreview(std::string title, std::vector<api::TutorialPage> pages) {
+    auto ret = new CustomTutorialPopup();
+    if (ret && ret->initPreview(std::move(title), std::move(pages))) {
+        ret->autorelease();
+        return ret;
+    }
+    delete ret;
+    return nullptr;
+}
+
 bool CustomTutorialPopup::init(int tutorialId) {
-    if (!Popup::init(420.f, 260.f)) return false;
+    if (!this->setupUI()) return false;
     m_tutorialId = tutorialId;
+
+    auto url = fmt::format("{}/getTutorial?id={}", api::baseUrl(), tutorialId);
+    m_listener.spawn(web::WebRequest().get(url), [this](web::WebResponse res) {
+        this->onLoaded(res);
+    });
+
+    return true;
+}
+
+bool CustomTutorialPopup::initPreview(std::string title, std::vector<api::TutorialPage> pages) {
+    if (!this->setupUI()) return false;
+    m_spinner->setVisible(false);
+    this->showTutorial(title.empty() ? "Untitled Tutorial" : title, std::move(pages));
+    return true;
+}
+
+bool CustomTutorialPopup::setupUI() {
+    if (!Popup::init(420.f, 260.f)) return false;
 
     this->setTitle("Loading...");
 
@@ -38,15 +66,10 @@ bool CustomTutorialPopup::init(int tutorialId) {
 
     m_pageLabel = Label::create("", "goldFont.fnt");
     m_pageLabel->setScale(0.5f);
-    m_mainLayer->addChildAtPosition(m_pageLabel, Anchor::Bottom, {0.f, 12.f}, false);
+    m_mainLayer->addChildAtPosition(m_pageLabel, Anchor::Bottom, {0.f, 15.f}, false);
 
     m_prevBtn->setVisible(false);
     m_nextBtn->setVisible(false);
-
-    auto url = fmt::format("{}/getTutorial?id={}", api::baseUrl(), tutorialId);
-    m_listener.spawn(web::WebRequest().get(url), [this](web::WebResponse res) {
-        this->onLoaded(res);
-    });
 
     return true;
 }
@@ -63,8 +86,12 @@ void CustomTutorialPopup::onLoaded(web::WebResponse const& res) {
     }
 
     auto tutorial = std::move(result).unwrap();
-    this->setTitle(tutorial.info.title);
-    m_pages = std::move(tutorial.pages);
+    this->showTutorial(tutorial.info.title, std::move(tutorial.pages));
+}
+
+void CustomTutorialPopup::showTutorial(std::string const& title, std::vector<api::TutorialPage> pages) {
+    this->setTitle(title);
+    m_pages = std::move(pages);
 
     if (m_pages.empty()) {
         m_statusLabel->setString("This tutorial has no pages.");

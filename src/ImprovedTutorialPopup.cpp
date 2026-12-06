@@ -1,12 +1,15 @@
 #include "ImprovedTutorialPopup.hpp"
 #include "TutorialCell.hpp"
 #include "CustomTutorialPopup.hpp"
+#include "CreateTutorialPopup.hpp"
 #include "Api.hpp"
 #include <cue/Colors.hpp>
 #include <cue/ListBorder.hpp>
 #include <cue/ListNode.hpp>
 
 using namespace geode::prelude;
+
+static constexpr auto ARGON_TIMEOUT = asp::Duration::fromSecs(180);
 
 ImprovedTutorialPopup* ImprovedTutorialPopup::create() {
     auto ret = new ImprovedTutorialPopup();
@@ -27,6 +30,7 @@ bool ImprovedTutorialPopup::init() {
     auto winSize = CCDirector::sharedDirector()->getWinSize();
     m_list = cue::ListNode::create(listSize, cue::Brown, cue::ListBorderStyle::CommentsBlue);
     m_mainLayer->addChildAtPosition(m_list, Anchor::Center, {0.f, -10.f}, false);
+    addSideArt(m_mainLayer, SideArt::All, SideArtStyle::PopupGold, false);
 
     auto scrollBar = Scrollbar::create(m_list->getScrollLayer());
     m_mainLayer->addChildAtPosition(scrollBar, Anchor::Right, {-30.f, -10.f}, false);
@@ -38,16 +42,10 @@ bool ImprovedTutorialPopup::init() {
     m_buttonMenu->addChildAtPosition(infoBtn, Anchor::TopRight, {-20.f, -20.f}, false);
 
     // add tutorial
-    auto addBtn = Button::createWithSpriteFrameName("GJ_plusBtn_001.png", [=](auto) {
-        //todo: add user adding tutorial popup with preview and such cuz im nice
+    auto addBtn = Button::createWithSpriteFrameName("GJ_plusBtn_001.png", [this](auto) {
+        this->startCreateFlow();
     });
     m_buttonMenu->addChildAtPosition(addBtn, Anchor::BottomRight, CCPointZero, false);
-
-    // vanilla tutorial cell
-    auto cell = TutorialCell::create(CCSprite::createWithSpriteFrameName("particle_213_001.png"), "How To Play", "Original tutorial by RobTop Games. Teaches the outdated basics of the game.", [=]() {
-        TutorialLayer::create()->show();
-    });
-    m_list->addCell(cell);
 
     m_spinner = LoadingSpinner::create(30.f);
     m_mainLayer->addChildAtPosition(m_spinner, Anchor::Center, {0.f, -40.f}, false);
@@ -63,6 +61,14 @@ bool ImprovedTutorialPopup::init() {
 }
 
 void ImprovedTutorialPopup::fetchTutorials() {
+    m_list->clear();
+
+    // vanilla tutorial cell
+    auto cell = TutorialCell::create(CCSprite::createWithSpriteFrameName("particle_213_001.png"), "How To Play", "Original tutorial by RobTop Games. Teaches the outdated basics of the game.", "RobTop", 71, [=]() {
+        TutorialLayer::create()->show();
+    });
+    m_list->addCell(cell);
+
     m_spinner->setVisible(true);
     m_statusLabel->setVisible(false);
     m_listener.spawn(web::WebRequest().get(api::baseUrl() + "/getTutorials"), [this](web::WebResponse res) {
@@ -81,15 +87,109 @@ void ImprovedTutorialPopup::onTutorialsLoaded(web::WebResponse const& res) {
     }
 
     for (auto const& tutorial : result.unwrap()) {
-        auto desc = fmt::format("{}\n<cy>by {}</c>", tutorial.description, tutorial.username);
+        auto const& desc = tutorial.description;
         int id = tutorial.id;
+        CCSprite* icon = nullptr;
+        if (!tutorial.emote.empty()) icon = EmoteSprite::createWithName(tutorial.emote);
+        if (!icon) icon = CCSprite::createWithSpriteFrameName("geode.loader/pin.png");
         auto cell = TutorialCell::create(
-            CCSprite::createWithSpriteFrameName("geode.loader/pin.png"),
+            icon,
             tutorial.title,
             desc,
+            tutorial.username,
+            tutorial.accountId,
             [id]() {
                 if (auto popup = CustomTutorialPopup::create(id)) popup->show();
             });
         m_list->addCell(cell);
+    }
+}
+
+void ImprovedTutorialPopup::startCreateFlow() {
+    if (m_authProcess) return;  // already running
+
+    auto process = ProcessPopup::create("Authenticating with <cy>Argon</c>...");
+    process->setCloseCallback([this](ProcessPopup* p, ProcessPopup::State state) {
+        if (state == ProcessPopup::State::Ongoing) {
+            m_authTask.cancel();
+            m_linkTask.cancel();
+            m_registerTask.cancel();
+        }
+        this->endCreateFlow();
+    });
+    process->show();
+    m_authProcess = process;
+
+    m_authTask.spawn(arc::timeout(ARGON_TIMEOUT, argon::startAuth()), [this](arc::TimeoutResult<Result<std::string>> res) {
+        if (res.isErr()) return this->failCreateFlow("Argon authentication timed out. Please try again.");
+        auto inner = std::move(res).unwrap();
+        if (inner.isErr()) {
+            log::warn("Argon auth failed: {}", inner.unwrapErr());
+            argon::clearToken();
+            return this->failCreateFlow(fmt::format("Argon authentication failed:\n{}", inner.unwrapErr()));
+        }
+        this->checkDiscordLink(std::move(inner).unwrap());
+    });
+}
+
+void ImprovedTutorialPopup::checkDiscordLink(std::string token) {
+    if (m_authProcess) m_authProcess->updateMessage("Checking <cb>Discord</c> link...");
+
+    m_linkTask.spawn(arc::timeout(ARGON_TIMEOUT, argon::discord::getLinkState()),
+        [this, token = std::move(token)](arc::TimeoutResult<Result<std::optional<argon::discord::UserData>>> res) mutable {
+            if (res.isErr()) return this->failCreateFlow("Checking the Discord link timed out. Please try again.");
+            auto inner = std::move(res).unwrap();
+            if (inner.isErr()) {
+                return this->failCreateFlow(fmt::format("Failed to check Discord link:\n{}", inner.unwrapErr()));
+            }
+            if (!inner.unwrap().has_value()) {
+                this->failCreateFlow("Your account is not linked to Discord.");
+                createQuickPopup(
+                    "Link Discord",
+                    "You need to link your <cb>Discord</c> account to <cy>Argon</c> before creating tutorials. Open the account page now?",
+                    "Cancel",
+                    "Open",
+                    [](auto, bool open) {
+                        if (open) async::spawn(argon::openAccountPage(), [](Result<std::string>) {});
+                    });
+                return;
+            }
+            this->registerWithServer(std::move(token));
+        });
+}
+
+void ImprovedTutorialPopup::registerWithServer(std::string token) {
+    if (m_authProcess) m_authProcess->updateMessage("Logging in...");
+
+    auto req = web::WebRequest();
+    req.header("Authorization", "Bearer " + token);
+    m_registerTask.spawn(req.post(api::baseUrl() + "/auth"), [this, token](web::WebResponse res) {
+        if (!res.ok()) {
+            if (res.code() == 401) argon::clearToken();
+            return this->failCreateFlow(fmt::format("Server rejected the login (HTTP {}).", res.code()));
+        }
+        if (m_authProcess) m_authProcess->setSuccess("Logged in!");
+        this->endCreateFlow();  // closes the process popup
+
+        if (auto popup = CreateTutorialPopup::create(token, [self = Ref(this)]() { self->fetchTutorials(); })) {
+            popup->show();
+        }
+    });
+}
+
+void ImprovedTutorialPopup::failCreateFlow(std::string message) {
+    if (m_authProcess)
+        m_authProcess->setFailure(std::move(message));
+    else
+        FLAlertLayer::create("Error", message, "OK")->show();
+}
+
+void ImprovedTutorialPopup::endCreateFlow() {
+    if (m_authProcess) {
+        auto p = m_authProcess;
+        m_authProcess = nullptr;
+        p->resetCloseCallback();
+        // only close if still on screen (setCloseCallback requires closing it ourselves)
+        if (p->getParent()) static_cast<Popup*>(p.data())->onClose(nullptr);
     }
 }

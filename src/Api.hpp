@@ -7,6 +7,7 @@ namespace api {
         int id = 0;
         std::string title;
         std::string description;
+        std::string emote;
         int accountId = 0;
         std::string username;
         int pageCount = 0;
