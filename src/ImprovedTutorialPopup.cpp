@@ -1,5 +1,7 @@
 #include "ImprovedTutorialPopup.hpp"
 #include "TutorialCell.hpp"
+#include "CustomTutorialPopup.hpp"
+#include "Api.hpp"
 #include <cue/Colors.hpp>
 #include <cue/ListBorder.hpp>
 #include <cue/ListNode.hpp>
@@ -47,11 +49,47 @@ bool ImprovedTutorialPopup::init() {
     });
     m_list->addCell(cell);
 
-    // test cell
-    for (int i = 0; i < 10; i++) {
-        auto cell = TutorialCell::create(CCSprite::createWithSpriteFrameName("geode.loader/pin.png"), "tutorial title", "goog goog goog gog gog gog gog gog gog gog gog gog gog gog gog gog gog gog gog gog gog gog gog goog goog goog gog gog gog gog gog gog gog gog gog gog gog gog goog goog goog goog goog goog goog goog goog goog gog gog gog gog gog gog gog gog gog gog gog gog gog gog gog gog gog gog gog gog goog goog goog gog gog gog gog gog gog gog gog gog gog gog gog goog goog goog goog goog goog goog");
-        auto listCell = m_list->addCell(cell);
-    }
+    m_spinner = LoadingSpinner::create(30.f);
+    m_mainLayer->addChildAtPosition(m_spinner, Anchor::Center, {0.f, -40.f}, false);
+
+    m_statusLabel = Label::create("Failed to load tutorials", "bigFont.fnt");
+    m_statusLabel->setScale(0.4f);
+    m_statusLabel->setVisible(false);
+    m_mainLayer->addChildAtPosition(m_statusLabel, Anchor::Center, {0.f, -40.f}, false);
+
+    this->fetchTutorials();
 
     return true;
+}
+
+void ImprovedTutorialPopup::fetchTutorials() {
+    m_spinner->setVisible(true);
+    m_statusLabel->setVisible(false);
+    m_listener.spawn(web::WebRequest().get(api::baseUrl() + "/getTutorials"), [this](web::WebResponse res) {
+        this->onTutorialsLoaded(res);
+    });
+}
+
+void ImprovedTutorialPopup::onTutorialsLoaded(web::WebResponse const& res) {
+    m_spinner->setVisible(false);
+
+    auto result = api::parseTutorialList(res);
+    if (!result) {
+        log::error("Failed to load tutorials: {}", result.unwrapErr());
+        m_statusLabel->setVisible(true);
+        return;
+    }
+
+    for (auto const& tutorial : result.unwrap()) {
+        auto desc = fmt::format("{}\n<cy>by {}</c>", tutorial.description, tutorial.username);
+        int id = tutorial.id;
+        auto cell = TutorialCell::create(
+            CCSprite::createWithSpriteFrameName("geode.loader/pin.png"),
+            tutorial.title,
+            desc,
+            [id]() {
+                if (auto popup = CustomTutorialPopup::create(id)) popup->show();
+            });
+        m_list->addCell(cell);
+    }
 }
