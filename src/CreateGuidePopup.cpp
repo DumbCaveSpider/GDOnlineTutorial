@@ -128,6 +128,14 @@ bool CreateGuidePopup::init(CreateGuideMode mode, std::string token, std::functi
     menu->updateLayout();
     m_mainLayer->addChildAtPosition(menu, Anchor::Bottom, {0.f, 22.f}, false);
 
+    auto infoBtn = InfoAlertButton::create(
+        "Creating Guides",
+        "<cg>Create</c> or <cy>Edit</c> your own guides.\n"
+        "You can use <cl>Markdown</c> formatting for your guide pages.\n"
+        "You can also add an <cp>emote</c> to your guide, which will be displayed next to the <cy>title</c>.",
+        0.9f);
+    m_buttonMenu->addChildAtPosition(infoBtn, Anchor::TopRight, {-20.f, -20.f}, false);
+
     this->showPage(0);
     return true;
 }
@@ -221,8 +229,7 @@ void CreateGuidePopup::onSubmit() {
     createQuickPopup(
         editing ? "Save Guide" : "Submit Guide",
         editing
-            ? fmt::format("Save changes to <cy>{}</c> ({} page(s))?{}", title, m_pages.size(),
-                  m_backToPending ? "\nIt will be <co>pending</c> again until a moderator approves it." : "")
+            ? fmt::format("Save changes to <cy>{}</c> ({} page(s))?{}", title, m_pages.size(), m_backToPending ? "\nIt will be <co>pending</c> again until a moderator approves it." : "")
             : fmt::format("Submit <cy>{}</c> with <cg>{}</c> page(s)?\nIt will be <co>pending</c> until a moderator approves it.", title, m_pages.size()),
         "Cancel",
         editing ? "Save" : "Submit",
@@ -276,19 +283,19 @@ void CreateGuidePopup::onClose(CCObject* sender) {
         return Popup::onClose(sender);
     }
     {
-    createQuickPopup(
-        "Unsaved Changes",
-        "Are you sure you want to <cr>close this popup</c>?\n<cy>Your changes will be lost</c>.",
-        "Cancel",
-        "Close",
-        [this, sender](auto, bool confirmed) {
-            if (confirmed) {
-                if (m_emotePicker) {
-                    m_emotePicker->onClose(nullptr);
-                    m_emotePicker = nullptr;
+        createQuickPopup(
+            "Unsaved Changes",
+            "Are you sure you want to <cr>close this popup</c>?\n<cy>Your changes will be lost</c>.",
+            "Cancel",
+            "Close",
+            [this, sender](auto, bool confirmed) {
+                if (confirmed) {
+                    if (m_emotePicker) {
+                        m_emotePicker->onClose(nullptr);
+                        m_emotePicker = nullptr;
+                    }
+                    Popup::onClose(sender);
                 }
-                Popup::onClose(sender);
-            }
-        });
+            });
     }
 }

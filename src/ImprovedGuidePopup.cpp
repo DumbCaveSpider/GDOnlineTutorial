@@ -72,7 +72,9 @@ bool ImprovedGuidePopup::init() {
 
     auto infoBtn = InfoAlertButton::create(
         "Online Guide Info",
-        "You can find user-created guides for Geometry Dash here! You can find guides, guides and many more!",
+        "You can find <cy>user-created guides</c> for <cg>Geometry Dash</c> here!\n"
+        "You can <cg>create your own guides</c> by clicking the <cy>+</c> button in the bottom right.\n"
+        "You can also <cr>report</c> any issues or <cl>feedback</c> you have about the guides.",
         0.9f);
     m_buttonMenu->addChildAtPosition(infoBtn, Anchor::TopRight, {-20.f, -20.f}, false);
 
@@ -138,7 +140,6 @@ void ImprovedGuidePopup::setTextPopupClosed(SetTextPopup* popup, std::string tex
 }
 
 void ImprovedGuidePopup::showPage(size_t page) {
-    // pages come from the server; the request result calls displayPage()
     m_page = page;
     this->fetchGuides();
 }
@@ -148,9 +149,9 @@ void ImprovedGuidePopup::displayPage() {
 
     // vanilla guide cell, pinned to the first page
     if (m_page == 0) {
-        auto cell = GuideCell::create(GuideCellState::Public, CCSprite::createWithSpriteFrameName("particle_213_001.png"), "How To Play", "Original guide by RobTop Games. Teaches the outdated basics of the game.", "RobTop", 71, {
-                                                                                                                                                                                                                                                 .onView = [] { TutorialLayer::create()->show(); },
-                                                                                                                                                                                                                                             });
+        auto cell = GuideCell::create(GuideCellState::Public, CCSprite::createWithSpriteFrameName("particle_213_001.png"), "How To Play", "Original guide/Tutorial by RobTop Games.\nTeaches the very basics of Geometry Dash.", "RobTop", 71, {
+                                                                                                                                                                                                                                        .onView = [] { TutorialLayer::create()->show(); },
+                                                                                                                                                                                                                                    });
         m_list->addCell(cell);
     }
 
