@@ -110,4 +110,35 @@ namespace api {
         out.totalPages = std::max(1, static_cast<int>(json["totalPages"].asInt().unwrapOr(1)));
         return Ok(std::move(out));
     }
+
+    matjson::Value currentIconJson() {
+        auto gm = GameManager::get();
+        return matjson::makeObject({
+            {"id", gm->getPlayerFrame()},
+            {"color1", gm->getPlayerColor()},
+            {"color2", gm->getPlayerColor2()},
+            {"glowColor", gm->getPlayerGlow() ? gm->getPlayerGlowColor() : -1},
+        });
+    }
+
+    Result<UserListPage> parseUserList(web::WebResponse const& res) {
+        GEODE_UNWRAP_INTO(auto json, checkedJson(res));
+        if (!json.isObject() || !json["users"].isArray()) return Err("Invalid response from server");
+        UserListPage out;
+        for (auto const& v : json["users"]) {
+            UserInfo u;
+            u.accountId = static_cast<int>(v["accountid"].asInt().unwrapOr(0));
+            u.username = v["username"].asString().unwrapOr("");
+            u.guideCount = static_cast<int>(v["guideCount"].asInt().unwrapOr(0));
+            auto const& ic = v["icon"];
+            u.icon.id = static_cast<int>(ic["id"].asInt().unwrapOr(1));
+            u.icon.color1 = static_cast<int>(ic["color1"].asInt().unwrapOr(1));
+            u.icon.color2 = static_cast<int>(ic["color2"].asInt().unwrapOr(3));
+            u.icon.glowColor = static_cast<int>(ic["glowColor"].asInt().unwrapOr(-1));
+            out.users.push_back(std::move(u));
+        }
+        out.page = static_cast<int>(json["page"].asInt().unwrapOr(0));
+        out.totalPages = std::max(1, static_cast<int>(json["totalPages"].asInt().unwrapOr(1)));
+        return Ok(std::move(out));
+    }
 }

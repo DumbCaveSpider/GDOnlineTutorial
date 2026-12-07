@@ -9,12 +9,13 @@ using namespace geode::prelude;
 
 class AdminGuidePopup : public Popup, public SetTextPopupDelegate {
 protected:
-    enum class Tab { Public, Pending, Reports };
+    enum class Tab { Public, Pending, Reports, Users };
 
     Tab m_tab = Tab::Public;
     std::string m_token;  // Argon token, needed for the pending list and moderation actions
     std::vector<api::GuideInfo> m_guides;
     std::vector<api::GuideReport> m_reports;
+    std::vector<api::UserInfo> m_users;
     size_t m_page = 0;
     size_t m_totalPages = 1;
 
@@ -27,11 +28,13 @@ protected:
     Button* m_publicTabBtn = nullptr;
     Button* m_pendingTabBtn = nullptr;
     Button* m_reportsTabBtn = nullptr;
+    Button* m_usersTabBtn = nullptr;
     CCMenu* m_tabMenu = nullptr;
     Button* m_sortBtn = nullptr;
     Button* m_searchBtn = nullptr;
     GuideSort m_sort = GuideSort::Recent;
-    std::string m_search;  // title filter, empty = no filter
+    std::string m_search;      // guide title filter (Public/Pending), empty = no filter
+    std::string m_userSearch;  // username filter (Users tab), empty = no filter
     async::TaskHolder<web::WebResponse> m_listener;
     async::TaskHolder<Result<std::string>> m_authTask;
     async::TaskHolder<web::WebResponse> m_actionTask;
@@ -46,6 +49,7 @@ protected:
     void showError(std::string const& message);
     void rebuildList();
     void onReportsLoaded(web::WebResponse const& res);
+    void onUsersLoaded(web::WebResponse const& res);
     void dismissReport(api::GuideReport const& report);
     void sendAction(std::string method, std::string url, std::string doneMessage);
     void openEditor(int id);

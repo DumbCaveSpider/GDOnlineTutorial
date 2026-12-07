@@ -273,6 +273,7 @@ void ImprovedGuidePopup::registerWithServer(std::string token) {
 
     auto req = web::WebRequest();
     req.header("Authorization", "Bearer " + token);
+    req.bodyJSON(matjson::makeObject({{"icon", api::currentIconJson()}}));  // shown next to the player in creator lists
     m_registerTask.spawn(req.post(api::baseUrl() + "/auth"), [this, token](web::WebResponse res) {
         if (!res.ok()) {
             if (res.code() == 401) argon::clearToken();

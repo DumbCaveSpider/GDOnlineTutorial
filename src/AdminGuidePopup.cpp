@@ -1,6 +1,7 @@
 #include "AdminGuidePopup.hpp"
 #include "CustomGuidePopup.hpp"
 #include "GuideCell.hpp"
+#include "UserCell.hpp"
 #include "CreateGuidePopup.hpp"
 #include <dankmeme.argon/argon.hpp>
 #include <cue/Colors.hpp>
@@ -41,7 +42,9 @@ bool AdminGuidePopup::init() {
     m_tabMenu->addChild(m_publicTabBtn);
     m_reportsTabBtn = Button::createWithNode(CCNode::create(), [this](auto) { this->setTab(Tab::Reports); });
     m_tabMenu->addChild(m_pendingTabBtn);
+    m_usersTabBtn = Button::createWithNode(CCNode::create(), [this](auto) { this->setTab(Tab::Users); });
     m_tabMenu->addChild(m_reportsTabBtn);
+    m_tabMenu->addChild(m_usersTabBtn);
     m_mainLayer->addChildAtPosition(m_tabMenu, Anchor::Top, {0.f, -50.f}, false);
 
     m_spinner = LoadingSpinner::create(40.f);
@@ -67,7 +70,7 @@ bool AdminGuidePopup::init() {
     m_pageLabel->setScale(0.45f);
     m_mainLayer->addChildAtPosition(m_pageLabel, Anchor::Bottom, {0.f, 15.f}, false);
 
-    // sort + search apply to the Public and Pending tabs (hidden on Reports)
+    // sort applies to Public and Pending; search to Public, Pending (titles) and Users (usernames)
     m_sortBtn = Button::createWithNode(EditorButtonSprite::createWithSpriteFrameName("GJ_sortIcon_001.png", 1.f, EditorBaseColor::Gray), [this](auto) {
         auto popup = SortGuidePopup::create(m_sort, [self = Ref(this)](GuideSort sort) {
             self->m_sort = sort;
@@ -79,7 +82,10 @@ bool AdminGuidePopup::init() {
     m_buttonMenu->addChildAtPosition(m_sortBtn, Anchor::TopLeft, {19.f, -60.f}, false);
 
     m_searchBtn = Button::createWithNode(EditorButtonSprite::createWithSpriteFrameName("GJ_searchIcon_001.png", 1.f, EditorBaseColor::Gray), [this](auto) {
-        auto popup = SetTextPopup::create(m_search, "Guide name", 64, "Search Guides", "Apply", true, 60.f, false, 0, 0);
+        bool users = m_tab == Tab::Users;
+        auto popup = users
+            ? SetTextPopup::create(m_userSearch, "Username", 32, "Search Users", "Apply", true, 60.f, false, 0, 0)
+            : SetTextPopup::create(m_search, "Guide name", 64, "Search Guides", "Apply", true, 60.f, false, 0, 0);
         popup->m_delegate = this;
         popup->show();
     });
@@ -99,10 +105,11 @@ void AdminGuidePopup::updateTabButtons() {
     m_publicTabBtn->setDisplayNode(make("Public", m_tab == Tab::Public));
     m_pendingTabBtn->setDisplayNode(make("Pending", m_tab == Tab::Pending));
     m_reportsTabBtn->setDisplayNode(make("Reports", m_tab == Tab::Reports));
+    m_usersTabBtn->setDisplayNode(make("Users", m_tab == Tab::Users));
     m_tabMenu->updateLayout();
-    bool filterable = m_tab != Tab::Reports;
+    bool filterable = m_tab == Tab::Public || m_tab == Tab::Pending;
     if (m_sortBtn) m_sortBtn->setVisible(filterable);
-    if (m_searchBtn) m_searchBtn->setVisible(filterable);
+    if (m_searchBtn) m_searchBtn->setVisible(filterable || m_tab == Tab::Users);
 }
 
 void AdminGuidePopup::setTab(Tab tab) {
@@ -132,6 +139,13 @@ void AdminGuidePopup::fetchPage(size_t page) {
     m_spinner->setVisible(true);
     m_statusLabel->setVisible(false);
 
+    if (m_tab == Tab::Users) {
+        auto req = web::WebRequest();
+        req.param("page", page);
+        if (!m_userSearch.empty()) req.param("search", m_userSearch);
+        m_listener.spawn(req.get(api::baseUrl() + "/getUsers"), [this](web::WebResponse res) { this->onUsersLoaded(res); });
+        return;
+    }
     if (m_tab == Tab::Public) {
         auto req = web::WebRequest();
         this->addListParams(req, page);
@@ -161,8 +175,9 @@ void AdminGuidePopup::addListParams(web::WebRequest& req, size_t page) {
 void AdminGuidePopup::setTextPopupClosed(SetTextPopup* popup, std::string text) {
     if (popup->m_cancelled) return;  // only Apply searches
     auto search = std::string(utils::string::trim(text));
-    if (search == m_search) return;
-    m_search = std::move(search);
+    auto& current = m_tab == Tab::Users ? m_userSearch : m_search;
+    if (search == current) return;
+    current = std::move(search);
     this->fetchPage(0);
 }
 
@@ -170,6 +185,7 @@ void AdminGuidePopup::showError(std::string const& message) {
     m_spinner->setVisible(false);
     m_guides.clear();
     m_reports.clear();
+    m_users.clear();
     m_statusLabel->setString(message.c_str());
     m_statusLabel->setVisible(true);
     this->rebuildList();
@@ -212,8 +228,35 @@ void AdminGuidePopup::onReportsLoaded(web::WebResponse const& res) {
     this->rebuildList();
 }
 
+void AdminGuidePopup::onUsersLoaded(web::WebResponse const& res) {
+    m_spinner->setVisible(false);
+    auto result = api::parseUserList(res);
+    if (!result) return this->showError(fmt::format("Failed to load:\n{}", result.unwrapErr()));
+
+    auto page = std::move(result).unwrap();
+    m_totalPages = static_cast<size_t>(page.totalPages);
+    if (page.users.empty() && m_page > 0 && m_page >= m_totalPages) {
+        return this->fetchPage(m_totalPages - 1);
+    }
+    m_users = std::move(page.users);
+    this->rebuildList();
+}
+
 void AdminGuidePopup::rebuildList() {
     m_list->clear();
+
+    if (m_tab == Tab::Users) {
+        for (auto const& user : m_users) m_list->addCell(UserCell::create(user));
+        m_list->getScrollLayer()->scrollToTop();
+        if (m_users.empty() && !m_statusLabel->isVisible()) {
+            m_statusLabel->setString(m_userSearch.empty() ? "No users" : "No users found");
+            m_statusLabel->setVisible(true);
+        }
+        m_pageLabel->setString(fmt::format("Page {} / {}", m_page + 1, m_totalPages).c_str());
+        m_prevBtn->setVisible(m_page > 0);
+        m_nextBtn->setVisible(m_page + 1 < m_totalPages);
+        return;
+    }
 
     if (m_tab == Tab::Reports) {
         for (auto const& report : m_reports) {
