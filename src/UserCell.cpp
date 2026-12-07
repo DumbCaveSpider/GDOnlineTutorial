@@ -1,9 +1,9 @@
 #include "UserCell.hpp"
 #include <cue/PlayerIcon.hpp>
 
-UserCell* UserCell::create(api::UserInfo const& user) {
+UserCell* UserCell::create(api::UserInfo const& user, std::function<void()> onManage) {
     auto ret = new UserCell();
-    if (ret && ret->init(user)) {
+    if (ret && ret->init(user, std::move(onManage))) {
         ret->autorelease();
         return ret;
     }
@@ -11,7 +11,7 @@ UserCell* UserCell::create(api::UserInfo const& user) {
     return nullptr;
 }
 
-bool UserCell::init(api::UserInfo const& user) {
+bool UserCell::init(api::UserInfo const& user, std::function<void()> onManage) {
     if (!CCLayer::init()) return false;
     this->setContentSize({350.f, 45.f});
 
@@ -25,7 +25,12 @@ bool UserCell::init(api::UserInfo const& user) {
     });
     nameBtn->setScale(0.7f);
     nameBtn->setAnchorPoint({0.f, 0.5f});
-    this->addChildAtPosition(nameBtn, Anchor::Left, {50.f, 0.f}, false);
+    this->addChildAtPosition(nameBtn, Anchor::Left, {50.f, 6.f}, false);
+
+    auto roleLabel = Label::createRich(api::roleText(user.role, user.supporter), "bigFont.fnt");
+    roleLabel->setScale(0.3f);
+    roleLabel->setAnchorPoint({0.f, 0.5f});
+    this->addChildAtPosition(roleLabel, Anchor::Left, {50.f, -9.f}, false);
 
     auto count = Label::create(
         fmt::format("{} {}", user.guideCount, user.guideCount == 1 ? "guide" : "guides"), "bigFont.fnt");
@@ -33,7 +38,9 @@ bool UserCell::init(api::UserInfo const& user) {
     count->setAnchorPoint({1.f, 0.5f});
     this->addChildAtPosition(count, Anchor::Right, {-50.f, 0.f}, false);
 
-    auto settingBtn = Button::createWithSpriteFrameName("accountBtn_settings_001.png", [accountId](auto) {
+    // opens onManage when given (admin), otherwise the player's profile
+    auto settingBtn = Button::createWithSpriteFrameName("accountBtn_settings_001.png", [accountId, onManage = std::move(onManage)](auto) {
+        if (onManage) return onManage();
         if (accountId > 0) ProfilePage::create(accountId, true)->show();
     });
     settingBtn->setScale(0.7f);

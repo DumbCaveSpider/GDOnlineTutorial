@@ -2,6 +2,7 @@
 #include "CustomGuidePopup.hpp"
 #include "GuideCell.hpp"
 #include "UserCell.hpp"
+#include "AdminUserGuidePopup.hpp"
 #include "CreateGuidePopup.hpp"
 #include <dankmeme.argon/argon.hpp>
 #include <cue/Colors.hpp>
@@ -25,7 +26,7 @@ bool AdminGuidePopup::init() {
     if (!Popup::init(420.f, 285.f, "GJ_square02.png")) return false;
     this->setTitle("Admin: Manage Guides");
 
-    addSideArt(m_mainLayer, SideArt::All, SideArtStyle::PopupGold, false);
+    addSideArt(m_buttonMenu, SideArt::All, SideArtStyle::PopupGold, false);
 
     m_list = cue::ListNode::create(LIST_SIZE, cue::Brown, cue::ListBorderStyle::CommentsBlue);
     m_mainLayer->addChildAtPosition(m_list, Anchor::Center, {0.f, -25.f}, false);
@@ -246,7 +247,15 @@ void AdminGuidePopup::rebuildList() {
     m_list->clear();
 
     if (m_tab == Tab::Users) {
-        for (auto const& user : m_users) m_list->addCell(UserCell::create(user));
+        for (auto const& user : m_users) {
+            int id = user.accountId;
+            auto name = user.username;
+            m_list->addCell(UserCell::create(user, [this, id, name] {
+                this->withToken([this, id, name] {
+                    if (auto popup = AdminUserGuidePopup::create(m_token, id, name)) popup->show();
+                });
+            }));
+        }
         m_list->getScrollLayer()->scrollToTop();
         if (m_users.empty() && !m_statusLabel->isVisible()) {
             m_statusLabel->setString(m_userSearch.empty() ? "No users" : "No users found");

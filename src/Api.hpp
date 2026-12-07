@@ -11,7 +11,7 @@ namespace api {
         int accountId = 0;
         std::string username;
         int pageCount = 0;
-        int status = 1;  // 0 pending, 1 approved
+        int status = 1;      // 0 pending, 1 approved
         float rating = 0.f;  // average, 0-5
         int ratingCount = 0;
     };
@@ -59,6 +59,8 @@ namespace api {
         int accountId = 0;
         std::string username;
         int guideCount = 0;
+        int role = 0;
+        bool supporter = false;  // separate from role, so a supporter can also be a moderator/admin
         UserIcon icon;
     };
 
@@ -69,13 +71,33 @@ namespace api {
     };
 
     matjson::Value currentIconJson();
+
+    struct UserGuides {
+        int accountId = 0;
+        std::string username;
+        int role = 0;
+        bool supporter = false;
+        bool reportBanned = false;
+        bool uploadBanned = false;
+        std::vector<GuideInfo> guides;
+    };
+    geode::Result<UserGuides> parseUserGuides(geode::utils::web::WebResponse const& res);
+
     geode::Result<UserListPage> parseUserList(geode::utils::web::WebResponse const& res);
 
     std::string baseUrl();
 
-    //0 user, 1 supporter, 2 staff, 3 admin, 4 owner (5 reserved)
-    constexpr int ROLE_ADMIN = 3;
-    inline bool isAdminRole(int role) { return role >= ROLE_ADMIN && role <= 5; }
+    // 0 user, 1 moderator, 2 admin, 3 owner. Supporter is a separate flag, not a role.
+    constexpr int ROLE_STAFF = 1;  // shown as "Moderator"
+    constexpr int ROLE_ADMIN = 2;
+    constexpr int ROLE_OWNER = 3;
+    /// Display name and color tag for a role, e.g. {"Moderator", "cg"}
+    std::pair<char const*, char const*> roleName(int role);
+    /// Role plus the supporter badge as rich text, e.g. "<cg>Moderator</c> <cp>Supporter</c>"
+    std::string roleText(int role, bool supporter);
+    inline bool isAdminRole(int role) { return role >= ROLE_ADMIN && role <= ROLE_OWNER; }
+    /// moderators and up: can open the admin popup (review, reports, users, blacklist)
+    inline bool isModRole(int role) { return role >= ROLE_STAFF && role <= ROLE_OWNER; }
 
     void fetchRole(int accountId, std::function<void(int)> callback);
 

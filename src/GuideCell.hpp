@@ -31,9 +31,9 @@ class GuideCell : public CCLayer {
 public:
     static GuideCell* create(GuideCellState state, CCSprite* icon, std::string title, std::string description,
         std::string username = "", int accountId = 0, GuideCellCallbacks callbacks = {}, float rating = -1.f,
-        std::optional<GuideCellReport> report = std::nullopt);
+        std::optional<GuideCellReport> report = std::nullopt, float width = 350.f);
 
 private:
     bool init(GuideCellState state, CCSprite* icon, std::string title, std::string description,
-        std::string username, int accountId, GuideCellCallbacks callbacks, float rating, std::optional<GuideCellReport> report);
+        std::string username, int accountId, GuideCellCallbacks callbacks, float rating, std::optional<GuideCellReport> report, float width);
 };

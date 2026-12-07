@@ -32,7 +32,7 @@ bool ImprovedGuidePopup::init() {
     auto winSize = CCDirector::sharedDirector()->getWinSize();
     m_list = cue::ListNode::create(listSize, cue::Brown, cue::ListBorderStyle::CommentsBlue);
     m_mainLayer->addChildAtPosition(m_list, Anchor::Center, {0.f, -10.f}, false);
-    addSideArt(m_mainLayer, SideArt::All, SideArtStyle::PopupGold, false);
+    addSideArt(m_buttonMenu, SideArt::All, SideArtStyle::PopupGold, false);
 
     auto scrollBar = Scrollbar::create(m_list->getScrollLayer());
     m_mainLayer->addChildAtPosition(scrollBar, Anchor::Right, {-30.f, -10.f}, false);
@@ -80,10 +80,10 @@ bool ImprovedGuidePopup::init() {
         if (auto popup = AdminGuidePopup::create()) popup->show();
     });
     adminBtn->setScale(0.8f);
-    adminBtn->setVisible(false);  // only for roles 3-5
+    adminBtn->setVisible(false);  // moderators and up
     m_buttonMenu->addChildAtPosition(adminBtn, Anchor::TopRight, {-50.f, -20.f}, false);
     api::fetchRole(GJAccountManager::sharedState()->m_accountID, [adminBtn = Ref(adminBtn)](int role) {
-        adminBtn->setVisible(api::isAdminRole(role));
+        adminBtn->setVisible(api::isModRole(role));
     });
 
     // add guide

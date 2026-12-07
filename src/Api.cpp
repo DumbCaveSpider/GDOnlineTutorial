@@ -130,6 +130,8 @@ namespace api {
             u.accountId = static_cast<int>(v["accountid"].asInt().unwrapOr(0));
             u.username = v["username"].asString().unwrapOr("");
             u.guideCount = static_cast<int>(v["guideCount"].asInt().unwrapOr(0));
+            u.role = static_cast<int>(v["role"].asInt().unwrapOr(0));
+            u.supporter = v["supporter"].asBool().unwrapOr(false);
             auto const& ic = v["icon"];
             u.icon.id = static_cast<int>(ic["id"].asInt().unwrapOr(1));
             u.icon.color1 = static_cast<int>(ic["color1"].asInt().unwrapOr(1));
@@ -140,5 +142,38 @@ namespace api {
         out.page = static_cast<int>(json["page"].asInt().unwrapOr(0));
         out.totalPages = std::max(1, static_cast<int>(json["totalPages"].asInt().unwrapOr(1)));
         return Ok(std::move(out));
+    }
+
+    Result<UserGuides> parseUserGuides(web::WebResponse const& res) {
+        GEODE_UNWRAP_INTO(auto json, checkedJson(res));
+        if (!json.isObject() || !json["user"].isObject() || !json["guides"].isArray()) return Err("Invalid response from server");
+        auto const& u = json["user"];
+        UserGuides out;
+        out.accountId = static_cast<int>(u["accountid"].asInt().unwrapOr(0));
+        out.username = u["username"].asString().unwrapOr("");
+        out.role = static_cast<int>(u["role"].asInt().unwrapOr(0));
+        out.supporter = u["supporter"].asBool().unwrapOr(false);
+        out.reportBanned = u["reportBanned"].asBool().unwrapOr(false);
+        out.uploadBanned = u["uploadBanned"].asBool().unwrapOr(false);
+        for (auto const& v : json["guides"]) out.guides.push_back(parseInfo(v));
+        return Ok(std::move(out));
+    }
+
+    std::pair<char const*, char const*> roleName(int role) {
+        switch (role) {
+            case ROLE_STAFF: return {"Moderator", "cg"};
+            case ROLE_ADMIN: return {"Admin", "cr"};
+            case ROLE_OWNER: return {"Owner", "co"};
+            default: return {"User", "cw"};
+        }
+    }
+
+    std::string roleText(int role, bool supporter) {
+        auto [name, color] = roleName(role);
+        // a plain user who is a supporter just shows "Supporter"
+        if (supporter && role < ROLE_STAFF) return "<cp>Supporter</c>";
+        auto text = fmt::format("<{}>{}</c>", color, name);
+        if (supporter) text += " <cp>Supporter</c>";
+        return text;
     }
 }

@@ -5,9 +5,9 @@
 
 using namespace geode::prelude;
 
-GuideCell* GuideCell::create(GuideCellState state, CCSprite* icon, std::string title, std::string description, std::string username, int accountId, GuideCellCallbacks callbacks, float rating, std::optional<GuideCellReport> report) {
+GuideCell* GuideCell::create(GuideCellState state, CCSprite* icon, std::string title, std::string description, std::string username, int accountId, GuideCellCallbacks callbacks, float rating, std::optional<GuideCellReport> report, float width) {
     auto ret = new GuideCell();
-    if (ret && ret->init(state, icon, std::move(title), std::move(description), std::move(username), accountId, std::move(callbacks), rating, std::move(report))) {
+    if (ret && ret->init(state, icon, std::move(title), std::move(description), std::move(username), accountId, std::move(callbacks), rating, std::move(report), width)) {
         ret->autorelease();
         return ret;
     }
@@ -15,11 +15,11 @@ GuideCell* GuideCell::create(GuideCellState state, CCSprite* icon, std::string t
     return nullptr;
 }
 
-bool GuideCell::init(GuideCellState state, CCSprite* icon, std::string title, std::string description, std::string username, int accountId, GuideCellCallbacks callbacks, float rating, std::optional<GuideCellReport> report) {
+bool GuideCell::init(GuideCellState state, CCSprite* icon, std::string title, std::string description, std::string username, int accountId, GuideCellCallbacks callbacks, float rating, std::optional<GuideCellReport> report, float width) {
     if (!CCLayer::init()) return false;
     constexpr float REPORT_STRIP = 60.f;
     bool showReport = state == GuideCellState::Report && report.has_value();
-    this->setContentSize({350.f, showReport ? 90.f + REPORT_STRIP : 90.f});
+    this->setContentSize({width, showReport ? 90.f + REPORT_STRIP : 90.f});
 
     auto lazy = typeinfo_cast<LazySprite*>(icon);
     if (!icon || (lazy && !lazy->isLoaded())) icon = api::createEmoteSprite(api::DEFAULT_EMOTE);
@@ -40,7 +40,7 @@ bool GuideCell::init(GuideCellState state, CCSprite* icon, std::string title, st
     // title
     auto label = Label::createRich(title, "bigFont.fnt");
     label->setAnchorPoint({0.f, 0.5f});
-    label->setLimitLabelWidth(hasIcon ? 200.f : 240.f, 0.75f, 0.1f);
+    label->setLimitLabelWidth(width - (hasIcon ? 150.f : 110.f), 0.75f, 0.1f);
     this->addChildAtPosition(label, Anchor::TopLeft, {hasIcon ? 45.f : 10.f, -15.f}, false);
 
     // author
@@ -56,13 +56,13 @@ bool GuideCell::init(GuideCellState state, CCSprite* icon, std::string title, st
     // description
     auto desc = Label::createRich(description, "chatFont.fnt");
     desc->setAnchorPoint({0.f, 1.f});
-    desc->setFitBox({250.f, 48.f}, .75f);
+    desc->setFitBox({width - 100.f, 48.f}, .75f);
     this->addChildAtPosition(desc, Anchor::TopLeft, {10.f, -40.f}, false);
 
     //description shadow
     auto descShadow = Label::createRich(description, "chatFont.fnt");
     descShadow->setAnchorPoint({0.f, 1.f});
-    descShadow->setFitBox({250.f, 48.f}, .75f);
+    descShadow->setFitBox({width - 100.f, 48.f}, .75f);
     descShadow->setColor({0, 0, 0});
     descShadow->setOpacity(100);
     descShadow->setZOrder(-1);
@@ -127,7 +127,7 @@ bool GuideCell::init(GuideCellState state, CCSprite* icon, std::string title, st
 
         auto reason = Label::createRich(report->reason, "chatFont.fnt");
         reason->setAnchorPoint({0.f, 1.f});
-        reason->setFitBox({310.f, 26.f}, .6f);
+        reason->setFitBox({width - 40.f, 26.f}, .6f);
         this->addChildAtPosition(reason, Anchor::BottomLeft, {16.f, REPORT_STRIP - 20.f}, false);
     }
 

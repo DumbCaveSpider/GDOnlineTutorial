@@ -46,7 +46,7 @@ bool CreateGuidePopup::init(CreateGuideMode mode, std::string token, std::functi
 
     this->setTitle(editing ? "Edit Guide" : "Create Guide");
     m_title->setFont("bigFont.fnt");
-    addSideArt(m_mainLayer, SideArt::All, SideArtStyle::PopupGold, false);
+    addSideArt(m_buttonMenu, SideArt::All, SideArtStyle::PopupGold, false);
 
     m_emoteBtn = Button::createWithNode(CCNode::create(), [this](auto) {
         m_emotePicker = EmotePickerPopup::togglePicker(m_emotePicker, this, m_emoteBtn);
