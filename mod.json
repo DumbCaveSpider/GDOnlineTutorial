@@ -22,7 +22,14 @@
             ]
         }
 	},
-	"settings": {},
+	"settings": {
+		"hide-vanilla-guides": {
+			"type": "bool",
+			"name": "Hide Vanilla Guides",
+			"description": "Hides RobTop's original tutorial from the guide list.",
+			"default": false
+		}
+	},
 	"tags": ["online", "enhancement", "utility"],
 		"links": {
 		"source": "https://github.com/DumbCaveSpider/GDAccountBackup",

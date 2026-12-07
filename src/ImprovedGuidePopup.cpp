@@ -149,10 +149,10 @@ void ImprovedGuidePopup::displayPage() {
     m_list->clear();
 
     // vanilla guide cell, pinned to the first page
-    if (m_page == 0) {
+    if (m_page == 0 && !Mod::get()->getSettingValue<bool>("hide-vanilla-guides")) {
         auto cell = GuideCell::create(GuideCellState::Public, CCSprite::createWithSpriteFrameName("particle_213_001.png"), "How To Play", "Original guide/Tutorial by RobTop Games.\nTeaches the very basics of Geometry Dash.", "RobTop", 71, {
-                                                                                                                                                                                                                                        .onView = [] { TutorialLayer::create()->show(); },
-                                                                                                                                                                                                                                    });
+                                                                                                                                                                                                                                                   .onView = [] { TutorialLayer::create()->show(); },
+                                                                                                                                                                                                                                               });
         m_list->addCell(cell);
     }
 
