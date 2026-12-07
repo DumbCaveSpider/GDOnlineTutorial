@@ -4,7 +4,6 @@
 
 using namespace geode::prelude;
 
-/// One row of the admin Logs tab: who did what, to which guide or user, and when.
 class LogCell : public CCLayer {
 public:
     static LogCell* create(api::LogEntry const& entry);

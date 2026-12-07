@@ -58,7 +58,6 @@ bool LogCell::init(api::LogEntry const& e) {
     auto subLabel = Label::create(sub, "chatFont.fnt");
     subLabel->setAnchorPoint({0.f, 0.5f});
     subLabel->setLimitLabelWidth(330.f, 0.55f, 0.1f);
-    subLabel->setOpacity(180);
     this->addChildAtPosition(subLabel, Anchor::Left, {10.f, -9.f}, false);
 
     return true;
