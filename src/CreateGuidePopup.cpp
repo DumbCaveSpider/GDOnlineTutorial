@@ -125,6 +125,12 @@ bool CreateGuidePopup::init(CreateGuideMode mode, std::string token, std::functi
         this->onSubmit();
     });
     menu->addChild(m_submitBtn);
+    if (editing) {
+        m_deleteBtn = Button::createWithNode(ButtonSprite::create("Delete", "goldFont.fnt", "GJ_button_06.png", 1.f), [this](auto) {
+            this->onDelete();
+        });
+        menu->addChild(m_deleteBtn);
+    }
     menu->updateLayout();
     m_mainLayer->addChildAtPosition(menu, Anchor::Bottom, {0.f, 22.f}, false);
 
@@ -271,6 +277,42 @@ void CreateGuidePopup::submit() {
             msg = (*json)["error"].asString().unwrap();
         }
         FLAlertLayer::create(editing ? "Save Failed" : "Submit Failed", msg, "OK")->show();
+    });
+}
+
+void CreateGuidePopup::onDelete() {
+    createQuickPopup(
+        "Delete Guide",
+        fmt::format("Are you sure you want to <cr>delete</c> <cy>{}</c>?\nThis <cr>cannot be undone</c>.", m_titleInput->getString()),
+        "Cancel",
+        "Delete",
+        [this](auto, bool confirmed) {
+            if (confirmed) this->deleteGuide();
+        });
+}
+
+void CreateGuidePopup::deleteGuide() {
+    m_submitBtn->setEnabled(false);
+    m_deleteBtn->setEnabled(false);
+    auto req = web::WebRequest();
+    req.header("Authorization", "Bearer " + m_token);
+    m_submitListener.spawn(req.send("DELETE", fmt::format("{}/deleteGuide?id={}", api::baseUrl(), m_editId)), [this](web::WebResponse res) {
+        m_submitBtn->setEnabled(true);
+        m_deleteBtn->setEnabled(true);
+        if (res.ok()) {
+            Notification::create("Guide deleted", NotificationIcon::Success)->show();
+            if (m_onSubmitted) m_onSubmitted();
+            m_forceClose = true;
+            this->onClose(nullptr);
+            return;
+        }
+        if (res.code() == 401) argon::clearToken();
+
+        std::string msg = fmt::format("HTTP {}", res.code());
+        if (auto json = res.json(); json && (*json)["error"].isString()) {
+            msg = (*json)["error"].asString().unwrap();
+        }
+        FLAlertLayer::create("Delete Failed", msg, "OK")->show();
     });
 }
 

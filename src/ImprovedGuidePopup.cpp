@@ -74,7 +74,8 @@ bool ImprovedGuidePopup::init() {
         "Online Guide Info",
         "You can find <cy>user-created guides</c> for <cg>Geometry Dash</c> here!\n"
         "You can <cg>create your own guides</c> by clicking the <cy>+</c> button in the bottom right.\n"
-        "You can also <cr>report</c> any issues or <cl>feedback</c> you have about the guides.",
+        "You can also <cr>report</c> any issues or <cl>feedback</c> you have about the guides.\n\n"
+        "<cc>For rules and tutorial on how to use this mod, Search guides created by ArcticWoof</c>.",
         0.9f);
     m_buttonMenu->addChildAtPosition(infoBtn, Anchor::TopRight, {-20.f, -20.f}, false);
 

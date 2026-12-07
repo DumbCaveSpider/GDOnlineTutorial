@@ -31,6 +31,7 @@ protected:
     Button* m_prevBtn = nullptr;
     Button* m_nextBtn = nullptr;
     Button* m_submitBtn = nullptr;
+    Button* m_deleteBtn = nullptr;  // Edit mode only
     async::TaskHolder<web::WebResponse> m_submitListener;
     bool m_forceClose = false;
 
@@ -42,6 +43,8 @@ protected:
     void onPreview();
     void onSubmit();
     void submit();
+    void onDelete();
+    void deleteGuide();
 
     // EmotePickerDelegate
     void emotePicked(EmotePickerPopup* picker, EmoteDef const* def) override;

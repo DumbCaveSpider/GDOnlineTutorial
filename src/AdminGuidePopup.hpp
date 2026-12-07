@@ -9,13 +9,14 @@ using namespace geode::prelude;
 
 class AdminGuidePopup : public Popup, public SetTextPopupDelegate {
 protected:
-    enum class Tab { Public, Pending, Reports, Users };
+    enum class Tab { Public, Pending, Reports, Users, Logs };
 
     Tab m_tab = Tab::Public;
     std::string m_token;  // Argon token, needed for the pending list and moderation actions
     std::vector<api::GuideInfo> m_guides;
     std::vector<api::GuideReport> m_reports;
     std::vector<api::UserInfo> m_users;
+    std::vector<api::LogEntry> m_logs;
     size_t m_page = 0;
     size_t m_totalPages = 1;
 
@@ -29,6 +30,7 @@ protected:
     Button* m_pendingTabBtn = nullptr;
     Button* m_reportsTabBtn = nullptr;
     Button* m_usersTabBtn = nullptr;
+    Button* m_logsTabBtn = nullptr;
     CCMenu* m_tabMenu = nullptr;
     Button* m_sortBtn = nullptr;
     Button* m_searchBtn = nullptr;
@@ -50,6 +52,7 @@ protected:
     void rebuildList();
     void onReportsLoaded(web::WebResponse const& res);
     void onUsersLoaded(web::WebResponse const& res);
+    void onLogsLoaded(web::WebResponse const& res);
     void dismissReport(api::GuideReport const& report);
     void sendAction(std::string method, std::string url, std::string doneMessage);
     void openEditor(int id);

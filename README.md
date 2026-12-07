@@ -8,9 +8,7 @@
 
 This mod replaces the old <cr>"How To Play"</c> button in the **Options** menu with a new and improved <cg>"Online Guide"</c>.
 
-The new popup gives players a more **comprehensive** and **interactive** way to learn the game. It covers everything from <cy>2.2 features</c> and <cy>gameplay</c> to the <cy>level editor</c> and more.
-
-It also lets players <cg>create their own guides</c>, making it a <cl>community-driven</c> resource for learning and improving at the game.
+It gives players a more **comprehensive** and **interactive** way to learn the game as well as creating a <cy>community-driven</c> resource for players to share their guide on <cc>Geometry Dash</c>!
 
 ### Features
 
@@ -26,4 +24,13 @@ Click the <cg>"Online Guide"</c> button in the **Options** menu to open the guid
 
 You can also open it from the **level editor** using the side button in the level's edit menu.
 
-> <cy>Note:</c> Rating and reporting guides needs an <cy>Argon</c> login. Creating guides also needs your Argon account linked to <cb>Discord</c>.
+> <cy>Note:</c> Rating and reporting guides needs an <cy>Argon</c> login. 
+> Creating guides also needs your Argon account linked to <cb>Discord</c>.
+
+### Disclaimer
+
+<cr>Moderation are done by the community</c> and <cy>not</c> by the mod developer. If you have any issues with a guide, please report it or contact the guide's author.
+
+<cr>Any guides that break the rules will be removed and the author may be banned from creating guides.</c>
+
+![King Clawthorne](arcticwoof.currency-reward-api/king.png)

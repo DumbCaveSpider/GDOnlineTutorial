@@ -2,6 +2,7 @@
 #include "CustomGuidePopup.hpp"
 #include "GuideCell.hpp"
 #include "UserCell.hpp"
+#include "LogCell.hpp"
 #include "AdminUserGuidePopup.hpp"
 #include "CreateGuidePopup.hpp"
 #include <dankmeme.argon/argon.hpp>
@@ -46,6 +47,8 @@ bool AdminGuidePopup::init() {
     m_usersTabBtn = Button::createWithNode(CCNode::create(), [this](auto) { this->setTab(Tab::Users); });
     m_tabMenu->addChild(m_reportsTabBtn);
     m_tabMenu->addChild(m_usersTabBtn);
+    m_logsTabBtn = Button::createWithNode(CCNode::create(), [this](auto) { this->setTab(Tab::Logs); });
+    m_tabMenu->addChild(m_logsTabBtn);
     m_mainLayer->addChildAtPosition(m_tabMenu, Anchor::Top, {0.f, -50.f}, false);
 
     m_spinner = LoadingSpinner::create(40.f);
@@ -107,6 +110,7 @@ void AdminGuidePopup::updateTabButtons() {
     m_pendingTabBtn->setDisplayNode(make("Pending", m_tab == Tab::Pending));
     m_reportsTabBtn->setDisplayNode(make("Reports", m_tab == Tab::Reports));
     m_usersTabBtn->setDisplayNode(make("Users", m_tab == Tab::Users));
+    m_logsTabBtn->setDisplayNode(make("Logs", m_tab == Tab::Logs));
     m_tabMenu->updateLayout();
     bool filterable = m_tab == Tab::Public || m_tab == Tab::Pending;
     if (m_sortBtn) m_sortBtn->setVisible(filterable);
@@ -153,6 +157,15 @@ void AdminGuidePopup::fetchPage(size_t page) {
         m_listener.spawn(req.get(api::baseUrl() + "/getGuides"), [this](web::WebResponse res) { this->onLoaded(res); });
         return;
     }
+    if (m_tab == Tab::Logs) {
+        this->withToken([this, page] {
+            auto req = web::WebRequest();
+            req.header("Authorization", "Bearer " + m_token);
+            req.param("page", page);
+            m_listener.spawn(req.get(api::baseUrl() + "/getLogs"), [this](web::WebResponse res) { this->onLogsLoaded(res); });
+        });
+        return;
+    }
     // pending and reports lists are admin-only on the server, so they need the token
     bool reports = m_tab == Tab::Reports;
     this->withToken([this, page, reports] {
@@ -187,6 +200,7 @@ void AdminGuidePopup::showError(std::string const& message) {
     m_guides.clear();
     m_reports.clear();
     m_users.clear();
+    m_logs.clear();
     m_statusLabel->setString(message.c_str());
     m_statusLabel->setVisible(true);
     this->rebuildList();
@@ -243,8 +257,39 @@ void AdminGuidePopup::onUsersLoaded(web::WebResponse const& res) {
     this->rebuildList();
 }
 
+void AdminGuidePopup::onLogsLoaded(web::WebResponse const& res) {
+    m_spinner->setVisible(false);
+    if (res.code() == 401) {
+        m_token.clear();
+        argon::clearToken();
+    }
+    auto result = api::parseLogList(res);
+    if (!result) return this->showError(fmt::format("Failed to load:\n{}", result.unwrapErr()));
+
+    auto page = std::move(result).unwrap();
+    m_totalPages = static_cast<size_t>(page.totalPages);
+    if (page.logs.empty() && m_page > 0 && m_page >= m_totalPages) {
+        return this->fetchPage(m_totalPages - 1);
+    }
+    m_logs = std::move(page.logs);
+    this->rebuildList();
+}
+
 void AdminGuidePopup::rebuildList() {
     m_list->clear();
+
+    if (m_tab == Tab::Logs) {
+        for (auto const& entry : m_logs) m_list->addCell(LogCell::create(entry));
+        m_list->getScrollLayer()->scrollToTop();
+        if (m_logs.empty() && !m_statusLabel->isVisible()) {
+            m_statusLabel->setString("No logs yet");
+            m_statusLabel->setVisible(true);
+        }
+        m_pageLabel->setString(fmt::format("Page {} / {}", m_page + 1, m_totalPages).c_str());
+        m_prevBtn->setVisible(m_page > 0);
+        m_nextBtn->setVisible(m_page + 1 < m_totalPages);
+        return;
+    }
 
     if (m_tab == Tab::Users) {
         for (auto const& user : m_users) {

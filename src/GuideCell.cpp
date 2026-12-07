@@ -40,6 +40,7 @@ bool GuideCell::init(GuideCellState state, CCSprite* icon, std::string title, st
     // title
     auto label = Label::createRich(title, "bigFont.fnt");
     label->setAnchorPoint({0.f, 0.5f});
+    if (accountId == 7689052) label->setColor({0, 255, 255});
     label->setLimitLabelWidth(width - (hasIcon ? 150.f : 110.f), 0.75f, 0.1f);
     this->addChildAtPosition(label, Anchor::TopLeft, {hasIcon ? 45.f : 10.f, -15.f}, false);
 
@@ -50,6 +51,7 @@ bool GuideCell::init(GuideCellState state, CCSprite* icon, std::string title, st
         });
         authorBtn->setScale(0.5f);
         authorBtn->setAnchorPoint({0.f, 0.5f});
+        //if (accountId == 7689052) authorBtn->setColor({255, 0, 255});
         this->addChildAtPosition(authorBtn, Anchor::TopLeft, {hasIcon ? 45.f : 10.f, -32.f}, false);
     }
 

@@ -70,6 +70,26 @@ namespace api {
         int totalPages = 1;
     };
 
+    struct LogEntry {
+        int id = 0;
+        std::string action;  // create, edit, delete, approve, reject, report, dismiss_report, set_role, set_bans
+        int actorId = 0;
+        std::string actorUsername;
+        int guideId = 0;
+        std::string guideTitle;
+        int targetId = 0;
+        std::string targetUsername;
+        std::string details;
+        std::string createdAt;
+    };
+
+    struct LogPage {
+        std::vector<LogEntry> logs;
+        int page = 0;
+        int totalPages = 1;
+    };
+    geode::Result<LogPage> parseLogList(geode::utils::web::WebResponse const& res);
+
     matjson::Value currentIconJson();
 
     struct UserGuides {

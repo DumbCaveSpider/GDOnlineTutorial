@@ -111,6 +111,29 @@ namespace api {
         return Ok(std::move(out));
     }
 
+    Result<LogPage> parseLogList(web::WebResponse const& res) {
+        GEODE_UNWRAP_INTO(auto json, checkedJson(res));
+        if (!json.isObject() || !json["logs"].isArray()) return Err("Invalid response from server");
+        LogPage out;
+        for (auto const& v : json["logs"]) {
+            LogEntry e;
+            e.id = static_cast<int>(v["id"].asInt().unwrapOr(0));
+            e.action = v["action"].asString().unwrapOr("");
+            e.actorId = static_cast<int>(v["actorId"].asInt().unwrapOr(0));
+            e.actorUsername = v["actorUsername"].asString().unwrapOr("");
+            e.guideId = static_cast<int>(v["guideId"].asInt().unwrapOr(0));
+            e.guideTitle = v["guideTitle"].asString().unwrapOr("");
+            e.targetId = static_cast<int>(v["targetId"].asInt().unwrapOr(0));
+            e.targetUsername = v["targetUsername"].asString().unwrapOr("");
+            e.details = v["details"].asString().unwrapOr("");
+            e.createdAt = v["createdAt"].asString().unwrapOr("");
+            out.logs.push_back(std::move(e));
+        }
+        out.page = static_cast<int>(json["page"].asInt().unwrapOr(0));
+        out.totalPages = std::max(1, static_cast<int>(json["totalPages"].asInt().unwrapOr(1)));
+        return Ok(std::move(out));
+    }
+
     matjson::Value currentIconJson() {
         auto gm = GameManager::get();
         return matjson::makeObject({
