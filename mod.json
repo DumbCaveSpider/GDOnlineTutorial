@@ -8,7 +8,7 @@
 	},
 	"id": "arcticwoof.online-guide",
 	"name": "Online Guide",
-	"version": "v1.0.0",
+	"version": "v1.0.1",
 	"developer": "ArcticWoof",
 	"description": "Player-made and Improved How To Play",
 	"dependencies": {
