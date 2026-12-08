@@ -224,7 +224,6 @@ void ImprovedGuidePopup::startCreateFlow() {
     process->setCloseCallback([this](ProcessPopup* p, ProcessPopup::State state) {
         if (state == ProcessPopup::State::Ongoing) {
             m_authTask.cancel();
-            m_linkTask.cancel();
             m_registerTask.cancel();
         }
         this->endCreateFlow();
@@ -240,34 +239,8 @@ void ImprovedGuidePopup::startCreateFlow() {
             argon::clearToken();
             return this->failCreateFlow(fmt::format("Argon authentication failed:\n{}", inner.unwrapErr()));
         }
-        this->checkDiscordLink(std::move(inner).unwrap());
+        this->registerWithServer(std::move(inner).unwrap());
     });
-}
-
-void ImprovedGuidePopup::checkDiscordLink(std::string token) {
-    if (m_authProcess) m_authProcess->updateMessage("Checking <cb>Discord</c> link...");
-
-    m_linkTask.spawn(arc::timeout(ARGON_TIMEOUT, argon::discord::getLinkState()),
-        [this, token = std::move(token)](arc::TimeoutResult<Result<std::optional<argon::discord::UserData>>> res) mutable {
-            if (res.isErr()) return this->failCreateFlow("Checking the Discord link timed out. Please try again.");
-            auto inner = std::move(res).unwrap();
-            if (inner.isErr()) {
-                return this->failCreateFlow(fmt::format("Failed to check Discord link:\n{}", inner.unwrapErr()));
-            }
-            if (!inner.unwrap().has_value()) {
-                this->failCreateFlow("Your account is not linked to Discord.");
-                createQuickPopup(
-                    "Link Discord",
-                    "You need to link your <cb>Discord</c> account to <cy>Argon</c> before creating guides. Open the account page now?",
-                    "Cancel",
-                    "Open",
-                    [](auto, bool open) {
-                        if (open) async::spawn(argon::openAccountPage(), [](Result<std::string>) {});
-                    });
-                return;
-            }
-            this->registerWithServer(std::move(token));
-        });
 }
 
 void ImprovedGuidePopup::registerWithServer(std::string token) {

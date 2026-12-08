@@ -3,7 +3,6 @@
 #include <Geode/utils/web.hpp>
 #include <arc/time/Timeout.hpp>
 #include <dankmeme.argon/argon.hpp>
-#include <dankmeme.argon/argon/discord.hpp>
 #include <cue/ListNode.hpp>
 #include "Api.hpp"
 #include "SortGuidePopup.hpp"
@@ -20,7 +19,6 @@ protected:
     void setTextPopupClosed(SetTextPopup* popup, std::string text) override;
 
     void startCreateFlow();
-    void checkDiscordLink(std::string token);
     void registerWithServer(std::string token);
     void failCreateFlow(std::string message);
     void endCreateFlow();
@@ -40,7 +38,6 @@ protected:
 
     Ref<ProcessPopup> m_authProcess;
     async::TaskHolder<arc::TimeoutResult<Result<std::string>>> m_authTask;
-    async::TaskHolder<arc::TimeoutResult<Result<std::optional<argon::discord::UserData>>>> m_linkTask;
     async::TaskHolder<web::WebResponse> m_registerTask;
 
 public:
