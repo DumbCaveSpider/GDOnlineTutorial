@@ -1,3 +1,7 @@
+# v1.0.2
+
+- Discord account is no longer required to create guides.
+
 # v1.0.1
 
 - Added iOS and macOS support
