@@ -59,13 +59,17 @@ bool ImprovedGuidePopup::init() {
 
     auto offSaved = EditorButtonSprite::createWithSpriteFrameName("gj_heartOff_001.png", 1.f, EditorBaseColor::Gray);
     auto onSaved = EditorButtonSprite::createWithSpriteFrameName("gj_heartOn_001.png", 1.f, EditorBaseColor::Cyan);
-    auto savedToggler = Toggler::create(offSaved, onSaved, [this](Toggler*, bool on) {
+    m_savedToggler = Toggler::create(offSaved, onSaved, [this](Toggler*, bool on) {
         m_showSaved = on;
+        if (on && m_showPending) {  // the two lists are exclusive
+            m_showPending = false;
+            m_pendingToggler->setToggled(false);
+        }
         m_page = 0;
         this->fetchGuides();
     });
-    savedToggler->setScale(0.7f);
-    m_buttonMenu->addChildAtPosition(savedToggler, Anchor::TopLeft, {19.f, -120.f}, false);
+    m_savedToggler->setScale(0.7f);
+    m_buttonMenu->addChildAtPosition(m_savedToggler, Anchor::TopLeft, {19.f, -120.f}, false);
 
     auto discordBtn = Button::createWithSpriteFrameName("gj_discordIcon_001.png", [](auto) {
         web::openLinkInBrowser("https://discord.gg/gXcppxTNxC");
@@ -89,13 +93,20 @@ bool ImprovedGuidePopup::init() {
         "<cc>For rules and tutorial on how to use this mod, Search guides created by ArcticWoof</c>.",
         0.9f);
     m_buttonMenu->addChildAtPosition(infoBtn, Anchor::TopRight, {-20.f, -20.f}, false);
+    
+    m_pendingToggler = Toggler::create(
+        EditorButtonSprite::createWithSpriteFrameName("particle_197_001.png", 1.f, EditorBaseColor::Gray),
+        EditorButtonSprite::createWithSpriteFrameName("particle_197_001.png", 1.f, EditorBaseColor::Cyan),
+        [this](Toggler*, bool on) { this->setPendingMode(on); });
+    m_pendingToggler->setScale(0.8f);
+    m_buttonMenu->addChildAtPosition(m_pendingToggler, Anchor::TopRight, {-50.f, -20.f}, false);
 
     auto adminBtn = Button::createWithNode(EditorButtonSprite::createWithSpriteFrameName("GJ_hammerIcon_001.png", 1.f, EditorBaseColor::Gray), [](auto) {
         if (auto popup = AdminGuidePopup::create()) popup->show();
     });
     adminBtn->setScale(0.8f);
     adminBtn->setVisible(false);  // moderators and up
-    m_buttonMenu->addChildAtPosition(adminBtn, Anchor::TopRight, {-50.f, -20.f}, false);
+    m_buttonMenu->addChildAtPosition(adminBtn, Anchor::TopRight, {-80.f, -20.f}, false);
     api::fetchRole(GJAccountManager::sharedState()->m_accountID, [adminBtn = Ref(adminBtn)](int role) {
         adminBtn->setVisible(api::isModRole(role));
     });
@@ -112,26 +123,26 @@ bool ImprovedGuidePopup::init() {
     m_buttonMenu->addChildAtPosition(refreshBtn, Anchor::BottomLeft, CCPointZero, false);
 
     m_spinner = LoadingSpinner::create(60.f);
-    m_mainLayer->addChildAtPosition(m_spinner, Anchor::Center, CCPointZero, false);
+    m_list->addChildAtPosition(m_spinner, Anchor::Center, CCPointZero, false);
 
-    m_statusLabel = Label::create("Failed to load guides", "bigFont.fnt");
+    m_statusLabel = Label::create("Failed to load guides", "goldFont.fnt");
     m_statusLabel->setScale(0.4f);
     m_statusLabel->setVisible(false);
-    m_mainLayer->addChildAtPosition(m_statusLabel, Anchor::Center, {0.f, -40.f}, false);
+    m_list->addChildAtPosition(m_statusLabel, Anchor::Center, CCPointZero, false);
 
     // pagination
     auto prevSpr = CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png");
     m_prevPageBtn = Button::createWithNode(prevSpr, [this](auto) {
         if (m_page > 0) this->showPage(m_page - 1);
     });
-    m_buttonMenu->addChildAtPosition(m_prevPageBtn, Anchor::Left, {-20.f, -10.f}, false);
+    m_buttonMenu->addChildAtPosition(m_prevPageBtn, Anchor::Left, {-20.f, 0}, false);
 
     auto nextSpr = CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png");
     nextSpr->setFlipX(true);
     m_nextPageBtn = Button::createWithNode(nextSpr, [this](auto) {
         this->showPage(m_page + 1);
     });
-    m_buttonMenu->addChildAtPosition(m_nextPageBtn, Anchor::Right, {20.f, -10.f}, false);
+    m_buttonMenu->addChildAtPosition(m_nextPageBtn, Anchor::Right, {20.f, 0}, false);
 
     m_pageLabel = Label::create("", "goldFont.fnt");
     m_pageLabel->setScale(0.45f);
@@ -160,7 +171,7 @@ void ImprovedGuidePopup::displayPage() {
     m_list->clear();
 
     // vanilla guide cell, pinned to the first page
-    if (m_page == 0 && !m_showSaved && !Mod::get()->getSettingValue<bool>("hide-vanilla-guides")) {
+    if (m_page == 0 && !m_showSaved && !m_showPending && !Mod::get()->getSettingValue<bool>("hide-vanilla-guides")) {
         auto cell = GuideCell::create(GuideCellState::Public, CCSprite::createWithSpriteFrameName("particle_213_001.png"), "How To Play", "Original guide/Tutorial by RobTop Games.\nTeaches the very basics of Geometry Dash.", "RobTop", 71, {
                                                                                                                                                                                                                                                    .onView = [] { TutorialLayer::create()->show(); },
                                                                                                                                                                                                                                                });
@@ -171,15 +182,16 @@ void ImprovedGuidePopup::displayPage() {
         int id = guide.id;
         CCSprite* icon = api::createEmoteSprite(guide.emote);
         auto cell = GuideCell::create(
-            GuideCellState::Public,
+            m_showPending ? GuideCellState::MyPending : GuideCellState::Public,
             icon,
             guide.title,
             guide.description,
             guide.username,
             guide.accountId,
-            {.onView = [id] {
-                if (auto popup = CustomGuidePopup::create(id)) popup->show();
-            }},
+            {.onView = [id, token = m_showPending ? m_token : std::string()] {
+                if (auto popup = CustomGuidePopup::create(id, token)) popup->show();
+            },
+             .onDelete = [this, id, title = guide.title] { this->deletePendingGuide(id, title); }},
             guide.rating);
         m_list->addCell(cell);
     }
@@ -194,6 +206,7 @@ void ImprovedGuidePopup::displayPage() {
 
 void ImprovedGuidePopup::fetchGuides() {
     if (m_showSaved) return this->showSavedGuides();
+    if (m_showPending) return this->fetchPendingGuides();
     m_prevPageBtn->setVisible(false);
     m_nextPageBtn->setVisible(false);
     m_spinner->setVisible(true);
@@ -231,6 +244,62 @@ void ImprovedGuidePopup::showSavedGuides() {
         m_statusLabel->setString(m_search.empty() ? "No saved guides yet" : "No saved guides match your search");
         m_statusLabel->setVisible(true);
     }
+}
+
+void ImprovedGuidePopup::setPendingMode(bool on) {
+    m_showPending = on;
+    if (on && m_showSaved) {  // the two lists are exclusive
+        m_showSaved = false;
+        m_savedToggler->setToggled(false);
+    }
+    m_page = 0;
+    if (!on || !m_token.empty()) return this->fetchGuides();
+
+    // first time: the server needs an Argon token to know whose guides to list
+    auto process = ProcessPopup::create("Authenticating with <cy>Argon</c>...");
+    process->show();
+    m_pendingToggler->setEnabled(false);
+    m_pendingAuthTask.spawn(arc::timeout(ARGON_TIMEOUT, argon::startAuth()), [this, process = Ref(process)](arc::TimeoutResult<Result<std::string>> res) {
+        m_pendingToggler->setEnabled(true);
+        std::string error;
+        if (res.isErr()) {
+            error = "Argon authentication timed out. Please try again.";
+        } else if (auto inner = std::move(res).unwrap(); inner.isErr()) {
+            argon::clearToken();
+            error = fmt::format("Argon authentication failed:\n{}", inner.unwrapErr());
+        } else {
+            m_token = std::move(inner).unwrap();
+        }
+        if (!error.empty()) {
+            process->setFailure(std::move(error));
+            m_showPending = false;
+            m_pendingToggler->setToggled(false);
+            return;
+        }
+        process->setSuccess("Authenticated!");
+        if (process->getParent()) static_cast<Popup*>(process.data())->onClose(nullptr);
+        if (m_showPending) this->fetchGuides();
+    });
+}
+
+void ImprovedGuidePopup::fetchPendingGuides() {
+    m_prevPageBtn->setVisible(false);
+    m_nextPageBtn->setVisible(false);
+    m_spinner->setVisible(true);
+    m_statusLabel->setVisible(false);
+    auto req = web::WebRequest();
+    req.header("Authorization", "Bearer " + m_token);
+    m_listener.spawn(req.get(api::baseUrl() + "/getMyPendingGuides"), [this](web::WebResponse res) {
+        if (res.code() == 401) {
+            m_token.clear();
+            argon::clearToken();
+        }
+        this->onGuidesLoaded(res);
+        if (m_showPending && m_guides.empty() && !m_statusLabel->isVisible()) {
+            m_statusLabel->setString("You have no pending guides");
+            m_statusLabel->setVisible(true);
+        }
+    });
 }
 
 void ImprovedGuidePopup::onGuidesLoaded(web::WebResponse const& res) {
@@ -334,4 +403,31 @@ void ImprovedGuidePopup::endCreateFlow() {
         // only close if still on screen (setCloseCallback requires closing it ourselves)
         if (p->getParent()) static_cast<Popup*>(p.data())->onClose(nullptr);
     }
+}
+
+void ImprovedGuidePopup::deletePendingGuide(int id, std::string const& title) {
+    createQuickPopup(
+        "Delete Guide",
+        fmt::format("Are you sure you want to <cr>delete</c> <cy>{}</c>?\nThis <cr>cannot be undone</c>.", title),
+        "Cancel",
+        "Delete",
+        [self = Ref(this), id](auto, bool confirmed) {
+            if (!confirmed) return;
+            auto process = ProcessPopup::create("Deleting guide...");
+            process->show();
+            auto req = web::WebRequest();
+            req.header("Authorization", "Bearer " + self->m_token);
+            req.param("id", id);
+            self->m_deleteTask.spawn(req.send("DELETE", api::baseUrl() + "/deleteGuide"), [self, process = Ref(process)](web::WebResponse res) {
+                if (!res.ok()) {
+                    if (res.code() == 401) {
+                        self->m_token.clear();
+                        argon::clearToken();
+                    }
+                    return process->setFailure(fmt::format("Delete failed:\n{}", api::errorMessage(res)));
+                }
+                process->setSuccess("Guide deleted");
+                self->fetchGuides();
+            });
+        });
 }

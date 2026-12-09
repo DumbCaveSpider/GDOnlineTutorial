@@ -102,6 +102,10 @@ bool GuideCell::init(GuideCellState state, CCSprite* icon, std::string title, st
             makeBtn("Reject", "GJ_button_06.png", callbacks.onReject);
             makeBtn("View", "GJ_button_01.png", callbacks.onView);
             break;
+        case GuideCellState::MyPending:
+            makeBtn("Delete", "GJ_button_06.png", callbacks.onDelete);
+            makeBtn("View", "GJ_button_01.png", callbacks.onView);
+            break;
         case GuideCellState::Report:
             makeBtn("Delete", "GJ_button_06.png", callbacks.onDelete);
             makeBtn("Dismiss", "GJ_button_04.png", callbacks.onDismiss);
@@ -131,6 +135,14 @@ bool GuideCell::init(GuideCellState state, CCSprite* icon, std::string title, st
         reason->setAnchorPoint({0.f, 1.f});
         reason->setFitBox({width - 40.f, 26.f}, .6f);
         this->addChildAtPosition(reason, Anchor::BottomLeft, {16.f, REPORT_STRIP - 20.f}, false);
+    }
+
+    if (state == GuideCellState::MyPending) {
+        auto tag = Label::create("Pending", "goldFont.fnt");
+        tag->setScale(0.45f);
+        tag->setColor({255, 165, 75});
+        tag->setAnchorPoint({1.f, 0.f});
+        this->addChildAtPosition(tag, Anchor::BottomRight, {-5.f, 4.f}, false);
     }
 
     if (state == GuideCellState::Public && rating >= 0.f) {

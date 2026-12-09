@@ -9,6 +9,7 @@ enum class GuideCellState {
     Admin,    // Edit + Delete
     Pending,  // View + Approve + Reject
     Report,   // View + Dismiss + Delete, plus who reported it and why (taller cell)
+    MyPending,  // View + Delete, plus a "Pending" tag at the bottom left (the user's own unapproved guide)
 };
 
 /// Extra info shown by GuideCellState::Report cells.
@@ -21,7 +22,7 @@ struct GuideCellReport {
 struct GuideCellCallbacks {
     std::function<void()> onView;     // Public, Pending
     std::function<void()> onEdit;     // Admin
-    std::function<void()> onDelete;   // Admin
+    std::function<void()> onDelete;   // Admin, MyPending
     std::function<void()> onApprove;  // Pending
     std::function<void()> onReject;   // Pending
     std::function<void()> onDismiss;  // Report

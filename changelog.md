@@ -5,6 +5,7 @@
 - Added a new guide draft system to save your progress when creating a guide
 - Added saved online guides
 - Added Online Guide button to the level info layer
+- Added Your Pending Guide button to see your pending guides
 
 
 ## v1.0.2
