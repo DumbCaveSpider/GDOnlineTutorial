@@ -1,6 +1,7 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/OptionsLayer.hpp>
 #include <Geode/modify/EditLevelLayer.hpp>
+#include <Geode/modify/LevelInfoLayer.hpp>
 #include "ImprovedGuidePopup.hpp"
 using namespace geode::prelude;
 
@@ -27,11 +28,30 @@ class $modify(HookEditLevelLayer, EditLevelLayer) {
 
         auto folderMenu = typeinfo_cast<CCMenu*>(this->getChildByIDRecursive("folder-menu"));
         if (!folderMenu) return true;
-        auto guideBtn = Button::createWithSpriteFrameName("sideBtn_quests_001.png", [this](auto) {
+        auto guideBtn = Button::createWithSpriteFrameName("btn_guide.png"_spr, [this](auto) {
             ImprovedGuidePopup::create()->show();
         });
         folderMenu->addChild(guideBtn);
         folderMenu->updateLayout();
+        return true;
+    }
+};
+
+class $modify(HookLevelInfoLayer, LevelInfoLayer) {
+    bool init(GJGameLevel* level, bool challenge) {
+        if (!LevelInfoLayer::init(level, challenge)) return false;
+
+        auto otherMenu = typeinfo_cast<CCMenu*>(this->getChildByIDRecursive("other-menu"));
+        if (!otherMenu) return true;
+        auto favoriteBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(otherMenu->getChildByIDRecursive("favorite-button"));
+        if (!favoriteBtn) return true;
+        auto guideBtn = Button::createWithSpriteFrameName("btn_guide.png"_spr, [this](auto) {
+            ImprovedGuidePopup::create()->show();
+        });
+        otherMenu->addChild(guideBtn);
+        guideBtn->setID("online-guide-button");
+        guideBtn->setPosition(favoriteBtn->getPosition() + CCPoint(0.f, 40.f));
+
         return true;
     }
 };
