@@ -185,9 +185,9 @@ namespace api {
     std::pair<char const*, char const*> roleName(int role) {
         switch (role) {
             case ROLE_STAFF: return {"Moderator", "cg"};
-            case ROLE_ADMIN: return {"Admin", "cr"};
-            case ROLE_OWNER: return {"Owner", "co"};
-            default: return {"User", "cw"};
+            case ROLE_ADMIN: return {"Admin", "co"};
+            case ROLE_OWNER: return {"Owner", "cf"};
+            default: return {"User", "cc"};
         }
     }
 
