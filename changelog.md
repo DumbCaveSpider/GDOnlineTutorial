@@ -1,11 +1,19 @@
-# v1.0.2
+## v1.0.3
+
+- Updated Mod Logo Design (Credit to [Darkore](user:3595559))
+- Removed the old popup to use the ProcessPopup for server related requests
+- Added a new guide draft system to save your progress when creating a guide
+- Added saved online guides
+
+
+## v1.0.2
 
 - Discord account is no longer required to create guides.
 
-# v1.0.1
+## v1.0.1
 
 - Added iOS and macOS support
 
-# v1.0.0
+## v1.0.0
 
 - Create me some terribly made guide for me to approve pls

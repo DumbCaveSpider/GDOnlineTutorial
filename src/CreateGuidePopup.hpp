@@ -34,6 +34,7 @@ protected:
     Button* m_deleteBtn = nullptr;  // Edit mode only
     async::TaskHolder<web::WebResponse> m_submitListener;
     bool m_forceClose = false;
+    std::optional<api::GuideDraft> m_draft;  // Create mode: resumed draft
 
     bool init(CreateGuideMode mode, std::string token, std::function<void()> onSubmitted, api::Guide const* existing);
     void updateEmoteButton();
@@ -51,7 +52,7 @@ protected:
     void emotePickerClosed(EmotePickerPopup* picker) override;
 
 public:
-    static CreateGuidePopup* create(std::string token, std::function<void()> onSubmitted = nullptr);
+    static CreateGuidePopup* create(std::string token, std::function<void()> onSubmitted = nullptr, std::optional<api::GuideDraft> draft = std::nullopt);
     static CreateGuidePopup* createEdit(std::string token, api::Guide const& guide, std::function<void()> onSaved = nullptr, bool backToPending = false);
     void onClose(CCObject* sender) override;
 };

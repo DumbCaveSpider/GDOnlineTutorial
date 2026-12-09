@@ -26,7 +26,6 @@ CustomGuidePopup* CustomGuidePopup::createPreview(std::string title, std::vector
     return nullptr;
 }
 
-
 bool CustomGuidePopup::init(int guideId, std::string token) {
     if (!this->setupUI()) return false;
     m_guideId = guideId;
@@ -91,6 +90,17 @@ bool CustomGuidePopup::setupUI() {
     m_reportBtn->setVisible(false);
     m_buttonMenu->addChildAtPosition(m_reportBtn, Anchor::BottomRight, CCPointZero, false);
 
+    auto offSaved = EditorButtonSprite::createWithSpriteFrameName("gj_heartOff_001.png", 1.f, EditorBaseColor::Gray);
+    auto onSaved = EditorButtonSprite::createWithSpriteFrameName("gj_heartOn_001.png", 1.f, EditorBaseColor::Cyan);
+    m_savedToggler = Toggler::create(offSaved, onSaved, [this](Toggler*, bool on) {
+        if (!m_guide) return;
+        api::setGuideSaved(m_guide->info, on);
+        Notification::create(on ? "Guide saved" : "Guide removed from saved", NotificationIcon::Success)->show();
+    });
+    m_savedToggler->setScale(0.7f);
+    m_savedToggler->setVisible(false);  // shown once a real guide loads (not in preview)
+    m_buttonMenu->addChildAtPosition(m_savedToggler, Anchor::TopLeft, {17.f, -60.f}, false);
+
     return true;
 }
 
@@ -111,6 +121,10 @@ void CustomGuidePopup::onLoaded(web::WebResponse const& res) {
     bool isOwner = myAccountId > 0 && myAccountId == guide.info.accountId;
     m_editBtn->setVisible(isOwner);
     m_reportBtn->setVisible(!isOwner && guide.info.status == 1);
+    bool saved = api::isGuideSaved(guide.info.id);
+    if (saved) api::setGuideSaved(guide.info, true);  // refresh cached title/rating
+    m_savedToggler->setToggled(saved);
+    m_savedToggler->setVisible(true);
     this->showAuthor(guide.info.username, guide.info.accountId);
     this->showRating(guide.info);
     this->showGuide(guide.info.title, std::move(guide.pages));
@@ -163,7 +177,7 @@ void CustomGuidePopup::showPage(size_t index) {
     m_page = index;
 
     if (m_content) m_content->removeFromParent();
-    m_content = MDTextArea::create(m_pages[index].content, {370.f, 180.f});
+    m_content = MDTextArea::create(m_pages[index].content, {360.f, 180.f});
     m_mainLayer->addChildAtPosition(m_content, Anchor::Center, {0.f, -10.f}, false);
 
     m_pageLabel->setString(fmt::format("Page {} / {}", index + 1, m_pages.size()).c_str());
@@ -182,16 +196,18 @@ void CustomGuidePopup::onNext(CCObject*) {
 void CustomGuidePopup::onEdit() {
     if (!m_guide) return;
     m_editBtn->setEnabled(false);
-    m_authTask.spawn(argon::startAuth(), [this](Result<std::string> res) {
+    auto process = ProcessPopup::create("Authenticating with <cy>Argon</c>...");
+    process->show();
+    m_authTask.spawn(argon::startAuth(), [this, process = Ref(process)](Result<std::string> res) {
         m_editBtn->setEnabled(true);
         if (res.isErr()) {
-            FLAlertLayer::create("Error", fmt::format("Argon authentication failed:\n{}", res.unwrapErr()), "OK")->show();
+            process->setFailure(fmt::format("Argon authentication failed:\n{}", res.unwrapErr()));
             return;
         }
+        process->setSuccess("Authenticated!");
+        if (process->getParent()) static_cast<Popup*>(process.data())->onClose(nullptr);
         // owner edits go back to pending review
-        auto popup = CreateGuidePopup::createEdit(std::move(res).unwrap(), *m_guide, [self = Ref(this)] {
-            self->onClose(nullptr);
-        }, true);
+        auto popup = CreateGuidePopup::createEdit(std::move(res).unwrap(), *m_guide, [self = Ref(this)] { self->onClose(nullptr); }, true);
         if (popup) popup->show();
     });
 }

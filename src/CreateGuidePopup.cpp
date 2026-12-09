@@ -10,8 +10,9 @@ static constexpr size_t MAX_DESC = 300;
 static constexpr size_t MAX_PAGES = 50;
 static constexpr size_t MAX_PAGE_SIZE = 64 * 1024;
 
-CreateGuidePopup* CreateGuidePopup::create(std::string token, std::function<void()> onSubmitted) {
+CreateGuidePopup* CreateGuidePopup::create(std::string token, std::function<void()> onSubmitted, std::optional<api::GuideDraft> draft) {
     auto ret = new CreateGuidePopup();
+    ret->m_draft = std::move(draft);
     if (ret && ret->init(CreateGuideMode::Create, std::move(token), std::move(onSubmitted), nullptr)) {
         ret->autorelease();
         return ret;
@@ -42,6 +43,10 @@ bool CreateGuidePopup::init(CreateGuideMode mode, std::string token, std::functi
         m_emote = existing->info.emote;
         for (auto const& p : existing->pages) m_pages.push_back(p.content);
     }
+    if (!editing && m_draft) {
+        m_emote = m_draft->emote;
+        m_pages = m_draft->pages;
+    }
     if (m_pages.empty()) m_pages.push_back("");
 
     this->setTitle(editing ? "Edit Guide" : "Create Guide");
@@ -69,6 +74,7 @@ bool CreateGuidePopup::init(CreateGuideMode mode, std::string token, std::functi
     m_titleInput->setMaxCharCount(MAX_TITLE);
     m_mainLayer->addChildAtPosition(m_titleInput, Anchor::Top, {-80.f, -60.f}, false);
     if (editing) m_titleInput->setString(existing->info.title);
+    else if (m_draft) m_titleInput->setString(m_draft->title);
 
     // description
     m_descInput = TextInput::createMultiline({380.f, 40.f}, "Description", "chatFont.fnt");
@@ -76,6 +82,7 @@ bool CreateGuidePopup::init(CreateGuideMode mode, std::string token, std::functi
     m_descInput->setMaxCharCount(MAX_DESC);
     m_mainLayer->addChildAtPosition(m_descInput, Anchor::Top, {0.f, -105.f}, false);
     if (editing) m_descInput->setString(existing->info.description);
+    else if (m_draft) m_descInput->setString(m_draft->description);
 
     auto prevSpr = CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png");
     prevSpr->setScale(0.7f);
@@ -256,27 +263,25 @@ void CreateGuidePopup::submit() {
     });
 
     m_submitBtn->setEnabled(false);
+    bool editing = m_mode == CreateGuideMode::Edit;
+    auto process = ProcessPopup::create(editing ? "Saving guide..." : "Submitting guide...");
+    process->show();
     auto req = web::WebRequest();
     req.header("Authorization", "Bearer " + m_token);
     req.bodyJSON(body);
-    bool editing = m_mode == CreateGuideMode::Edit;
     auto url = editing ? fmt::format("{}/editGuide?id={}", api::baseUrl(), m_editId) : api::baseUrl() + "/uploadGuide";
-    m_submitListener.spawn(req.post(url), [this, editing](web::WebResponse res) {
+    m_submitListener.spawn(req.post(url), [this, editing, process = Ref(process)](web::WebResponse res) {
         m_submitBtn->setEnabled(true);
         if (res.ok()) {
-            Notification::create(editing ? (m_backToPending ? "Guide saved and sent for review!" : "Guide saved!") : "Guide submitted for review!", NotificationIcon::Success)->show();
+            process->setSuccess(editing ? (m_backToPending ? "Guide saved and sent for review!" : "Guide saved!") : "Guide submitted for review!");
+            if (!editing) api::clearDraft();
             if (m_onSubmitted) m_onSubmitted();
             m_forceClose = true;
             this->onClose(nullptr);
             return;
         }
         if (res.code() == 401) argon::clearToken();  // token expired/invalid, re-auth next time
-
-        std::string msg = fmt::format("HTTP {}", res.code());
-        if (auto json = res.json(); json && (*json)["error"].isString()) {
-            msg = (*json)["error"].asString().unwrap();
-        }
-        FLAlertLayer::create(editing ? "Save Failed" : "Submit Failed", msg, "OK")->show();
+        process->setFailure(fmt::format("{}:\n{}", editing ? "Save failed" : "Submit failed", api::errorMessage(res)));
     });
 }
 
@@ -294,25 +299,22 @@ void CreateGuidePopup::onDelete() {
 void CreateGuidePopup::deleteGuide() {
     m_submitBtn->setEnabled(false);
     m_deleteBtn->setEnabled(false);
+    auto process = ProcessPopup::create("Deleting guide...");
+    process->show();
     auto req = web::WebRequest();
     req.header("Authorization", "Bearer " + m_token);
-    m_submitListener.spawn(req.send("DELETE", fmt::format("{}/deleteGuide?id={}", api::baseUrl(), m_editId)), [this](web::WebResponse res) {
+    m_submitListener.spawn(req.send("DELETE", fmt::format("{}/deleteGuide?id={}", api::baseUrl(), m_editId)), [this, process = Ref(process)](web::WebResponse res) {
         m_submitBtn->setEnabled(true);
         m_deleteBtn->setEnabled(true);
         if (res.ok()) {
-            Notification::create("Guide deleted", NotificationIcon::Success)->show();
+            process->setSuccess("Guide deleted");
             if (m_onSubmitted) m_onSubmitted();
             m_forceClose = true;
             this->onClose(nullptr);
             return;
         }
         if (res.code() == 401) argon::clearToken();
-
-        std::string msg = fmt::format("HTTP {}", res.code());
-        if (auto json = res.json(); json && (*json)["error"].isString()) {
-            msg = (*json)["error"].asString().unwrap();
-        }
-        FLAlertLayer::create("Delete Failed", msg, "OK")->show();
+        process->setFailure(fmt::format("Delete failed:\n{}", api::errorMessage(res)));
     });
 }
 
@@ -323,6 +325,19 @@ void CreateGuidePopup::onClose(CCObject* sender) {
             m_emotePicker = nullptr;
         }
         return Popup::onClose(sender);
+    }
+    if (m_mode == CreateGuideMode::Create) {
+        // keep the unfinished guide so it can be resumed next time
+        bool empty = m_titleInput->getString().empty() && m_descInput->getString().empty() &&
+                     std::all_of(m_pages.begin(), m_pages.end(), [](auto const& p) { return p.empty(); });
+        if (empty) {
+            api::clearDraft();
+        } else {
+            api::saveDraft({m_titleInput->getString(), m_descInput->getString(), m_emote, m_pages});
+            Notification::create("Unfinished guide saved", NotificationIcon::Info)->show();
+        }
+        m_forceClose = true;
+        return this->onClose(sender);
     }
     {
         createQuickPopup(

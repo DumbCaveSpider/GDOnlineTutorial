@@ -33,4 +33,8 @@ You can also open it from the **level editor** using the side button in the leve
 
 <cr>Any guides that break the rules will be removed and the author may be banned from creating guides.</c>
 
+### Credits
+
+- <cg>**Mod Logo Design:**</c> [Darkore](user:3595559)
+
 ![King Clawthorne](arcticwoof.currency-reward-api/king.png)

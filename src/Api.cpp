@@ -199,4 +199,98 @@ namespace api {
         if (supporter) text += " <cp>Supporter</c>";
         return text;
     }
+
+    std::string errorMessage(geode::utils::web::WebResponse const& res) {
+        if (auto json = res.json(); json && (*json)["error"].isString()) return (*json)["error"].asString().unwrap();
+        return fmt::format("HTTP {}", res.code());
+    }
+
+    static auto saveFile(char const* name) {
+        auto dir = geode::dirs::getModsSaveDir() / geode::Mod::get()->getID();
+        (void)geode::utils::file::createDirectoryAll(dir);
+        return dir / name;
+    }
+
+    static matjson::Value infoToJson(GuideInfo const& g) {
+        return matjson::makeObject({
+            {"id", g.id},
+            {"title", g.title},
+            {"description", g.description},
+            {"emote", g.emote},
+            {"accountId", g.accountId},
+            {"username", g.username},
+            {"rating", g.rating},
+            {"ratingCount", g.ratingCount},
+        });
+    }
+
+    static GuideInfo infoFromJson(matjson::Value const& v) {
+        GuideInfo g;
+        g.id = static_cast<int>(v["id"].asInt().unwrapOr(0));
+        g.title = v["title"].asString().unwrapOr("");
+        g.description = v["description"].asString().unwrapOr("");
+        g.emote = v["emote"].asString().unwrapOr("");
+        g.accountId = static_cast<int>(v["accountId"].asInt().unwrapOr(0));
+        g.username = v["username"].asString().unwrapOr("");
+        g.rating = static_cast<float>(v["rating"].asDouble().unwrapOr(0.0));
+        g.ratingCount = static_cast<int>(v["ratingCount"].asInt().unwrapOr(0));
+        return g;
+    }
+
+    std::vector<GuideInfo> savedGuides() {
+        std::vector<GuideInfo> out;
+        auto json = geode::utils::file::readJson(saveFile("saved_guides.json"));
+        if (!json || !json.unwrap().isArray()) return out;
+        for (auto const& v : json.unwrap()) {
+            auto g = infoFromJson(v);
+            if (g.id > 0) out.push_back(std::move(g));
+        }
+        return out;
+    }
+
+    bool isGuideSaved(int id) {
+        for (auto const& g : savedGuides()) if (g.id == id) return true;
+        return false;
+    }
+
+    void setGuideSaved(GuideInfo const& info, bool saved) {
+        auto list = savedGuides();
+        std::erase_if(list, [&](GuideInfo const& g) { return g.id == info.id; });
+        if (saved) list.insert(list.begin(), info);  // newest first
+        auto arr = matjson::Value::array();
+        for (auto const& g : list) arr.push(infoToJson(g));
+        if (auto res = geode::utils::file::writeString(saveFile("saved_guides.json"), arr.dump()); !res) {
+            geode::log::error("Failed to write saved guides: {}", res.unwrapErr());
+        }
+    }
+
+    std::optional<GuideDraft> loadDraft() {
+        auto json = geode::utils::file::readJson(saveFile("draft_guide.json"));
+        if (!json) return std::nullopt;
+        auto const& v = json.unwrap();
+        GuideDraft d;
+        d.title = v["title"].asString().unwrapOr("");
+        d.description = v["description"].asString().unwrapOr("");
+        d.emote = v["emote"].asString().unwrapOr("");
+        for (auto const& p : v["pages"]) d.pages.push_back(p.asString().unwrapOr(""));
+        return d;
+    }
+
+    void saveDraft(GuideDraft const& d) {
+        auto pages = matjson::Value::array();
+        for (auto const& p : d.pages) pages.push(p);
+        auto json = matjson::makeObject({
+            {"title", d.title},
+            {"description", d.description},
+            {"emote", d.emote},
+            {"pages", pages},
+        });
+        if (auto res = geode::utils::file::writeString(saveFile("draft_guide.json"), json.dump()); !res) {
+            geode::log::error("Failed to write guide draft: {}", res.unwrapErr());
+        }
+    }
+
+    void clearDraft() {
+        (void)asp::fs::remove(saveFile("draft_guide.json"));
+    }
 }

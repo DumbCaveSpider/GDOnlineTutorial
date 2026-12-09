@@ -14,6 +14,7 @@ protected:
     bool init() override;
     void fetchGuides();
     void onGuidesLoaded(web::WebResponse const& res);
+    void showSavedGuides();
     void showPage(size_t page);
     void displayPage();
     void setTextPopupClosed(SetTextPopup* popup, std::string text) override;
@@ -27,6 +28,7 @@ protected:
     std::vector<api::GuideInfo> m_guides;
     size_t m_page = 0;
     GuideSort m_sort = GuideSort::Recent;
+    bool m_showSaved = false;  // list local saved guides instead of the server
     std::string m_search;  // title filter, empty = no filter
     size_t m_totalPages = 1;
     Button* m_prevPageBtn = nullptr;

@@ -420,9 +420,11 @@ void AdminGuidePopup::sendAction(std::string method, std::string url, std::strin
     this->withToken([this, method, url, doneMessage] {
         auto req = web::WebRequest();
         req.header("Authorization", "Bearer " + m_token);
-        m_actionTask.spawn(req.send(method, url), [this, doneMessage](web::WebResponse res) {
+        auto process = ProcessPopup::create("Sending request...");
+        process->show();
+        m_actionTask.spawn(req.send(method, url), [this, doneMessage, process = Ref(process)](web::WebResponse res) {
             if (res.ok()) {
-                Notification::create(doneMessage, NotificationIcon::Success)->show();
+                process->setSuccess(doneMessage);
                 this->fetchPage(m_page);
                 return;
             }
@@ -430,9 +432,7 @@ void AdminGuidePopup::sendAction(std::string method, std::string url, std::strin
                 m_token.clear();
                 argon::clearToken();
             }
-            std::string msg = fmt::format("HTTP {}", res.code());
-            if (auto json = res.json(); json && (*json)["error"].isString()) msg = (*json)["error"].asString().unwrap();
-            FLAlertLayer::create("Action Failed", msg, "OK")->show();
+            process->setFailure(fmt::format("Action failed:\n{}", api::errorMessage(res)));
         });
     });
 }
@@ -442,12 +442,13 @@ void AdminGuidePopup::openEditor(int id) {
         auto req = web::WebRequest();
         req.header("Authorization", "Bearer " + m_token);
         auto url = fmt::format("{}/getGuide?id={}", api::baseUrl(), id);
-        m_actionTask.spawn(req.get(url), [this](web::WebResponse res) {
+        auto process = ProcessPopup::create("Loading guide...");
+        process->show();
+        m_actionTask.spawn(req.get(url), [this, process = Ref(process)](web::WebResponse res) {
             auto result = api::parseGuide(res);
-            if (!result) {
-                FLAlertLayer::create("Error", fmt::format("Failed to load guide:\n{}", result.unwrapErr()), "OK")->show();
-                return;
-            }
+            if (!result) return process->setFailure(fmt::format("Failed to load guide:\n{}", result.unwrapErr()));
+            process->setSuccess("Loaded!");
+            if (process->getParent()) static_cast<Popup*>(process.data())->onClose(nullptr);
             auto guide = std::move(result).unwrap();
             if (auto popup = CreateGuidePopup::createEdit(m_token, guide, [self = Ref(this)] { self->fetchPage(self->m_page); })) {
                 popup->show();

@@ -11,6 +11,7 @@
 
 using namespace geode::prelude;
 
+static constexpr size_t SAVED_PER_PAGE = 10;
 static constexpr auto ARGON_TIMEOUT = asp::Duration::fromSecs(180);
 
 ImprovedGuidePopup* ImprovedGuidePopup::create() {
@@ -55,6 +56,16 @@ bool ImprovedGuidePopup::init() {
     });
     searchBtn->setScale(0.7f);
     m_buttonMenu->addChildAtPosition(searchBtn, Anchor::TopLeft, {19.f, -90.f}, false);
+
+    auto offSaved = EditorButtonSprite::createWithSpriteFrameName("gj_heartOff_001.png", 1.f, EditorBaseColor::Gray);
+    auto onSaved = EditorButtonSprite::createWithSpriteFrameName("gj_heartOn_001.png", 1.f, EditorBaseColor::Cyan);
+    auto savedToggler = Toggler::create(offSaved, onSaved, [this](Toggler*, bool on) {
+        m_showSaved = on;
+        m_page = 0;
+        this->fetchGuides();
+    });
+    savedToggler->setScale(0.7f);
+    m_buttonMenu->addChildAtPosition(savedToggler, Anchor::TopLeft, {19.f, -120.f}, false);
 
     auto discordBtn = Button::createWithSpriteFrameName("gj_discordIcon_001.png", [](auto) {
         web::openLinkInBrowser("https://discord.gg/gXcppxTNxC");
@@ -149,7 +160,7 @@ void ImprovedGuidePopup::displayPage() {
     m_list->clear();
 
     // vanilla guide cell, pinned to the first page
-    if (m_page == 0 && !Mod::get()->getSettingValue<bool>("hide-vanilla-guides")) {
+    if (m_page == 0 && !m_showSaved && !Mod::get()->getSettingValue<bool>("hide-vanilla-guides")) {
         auto cell = GuideCell::create(GuideCellState::Public, CCSprite::createWithSpriteFrameName("particle_213_001.png"), "How To Play", "Original guide/Tutorial by RobTop Games.\nTeaches the very basics of Geometry Dash.", "RobTop", 71, {
                                                                                                                                                                                                                                                    .onView = [] { TutorialLayer::create()->show(); },
                                                                                                                                                                                                                                                });
@@ -182,6 +193,7 @@ void ImprovedGuidePopup::displayPage() {
 }
 
 void ImprovedGuidePopup::fetchGuides() {
+    if (m_showSaved) return this->showSavedGuides();
     m_prevPageBtn->setVisible(false);
     m_nextPageBtn->setVisible(false);
     m_spinner->setVisible(true);
@@ -195,12 +207,39 @@ void ImprovedGuidePopup::fetchGuides() {
     });
 }
 
+void ImprovedGuidePopup::showSavedGuides() {
+    m_listener.cancel();
+    m_spinner->setVisible(false);
+    m_statusLabel->setVisible(false);
+
+    auto saved = api::savedGuides();
+    if (!m_search.empty()) {
+        auto needle = utils::string::toLower(m_search);
+        std::erase_if(saved, [&](api::GuideInfo const& g) {
+            return utils::string::toLower(g.title).find(needle) == std::string::npos;
+        });
+    }
+
+    m_totalPages = std::max<size_t>(1, (saved.size() + SAVED_PER_PAGE - 1) / SAVED_PER_PAGE);
+    m_page = std::min(m_page, m_totalPages - 1);
+    auto begin = std::min(saved.size(), m_page * SAVED_PER_PAGE);
+    auto end = std::min(saved.size(), begin + SAVED_PER_PAGE);
+    m_guides.assign(saved.begin() + begin, saved.begin() + end);
+    this->displayPage();
+
+    if (m_guides.empty()) {
+        m_statusLabel->setString(m_search.empty() ? "No saved guides yet" : "No saved guides match your search");
+        m_statusLabel->setVisible(true);
+    }
+}
+
 void ImprovedGuidePopup::onGuidesLoaded(web::WebResponse const& res) {
     m_spinner->setVisible(false);
 
     auto result = api::parseGuideList(res);
     if (!result) {
         log::error("Failed to load guides: {}", result.unwrapErr());
+        m_statusLabel->setString("Failed to load guides");
         m_guides.clear();
         m_totalPages = std::max<size_t>(m_totalPages, 1);
         this->displayPage();
@@ -257,17 +296,34 @@ void ImprovedGuidePopup::registerWithServer(std::string token) {
         if (m_authProcess) m_authProcess->setSuccess("Logged in!");
         this->endCreateFlow();  // closes the process popup
 
-        if (auto popup = CreateGuidePopup::create(token, [self = Ref(this)]() { self->showPage(0); })) {
-            popup->show();
-        }
+        auto open = [self = Ref(this), token](std::optional<api::GuideDraft> draft) {
+            if (auto popup = CreateGuidePopup::create(token, [self]() { self->showPage(0); }, std::move(draft))) {
+                popup->show();
+            }
+        };
+        auto draft = api::loadDraft();
+        if (!draft) return open(std::nullopt);
+        createQuickPopup(
+            "Unfinished Guide",
+            fmt::format("You have an <cy>unfinished guide</c>{}.\nDo you want to <cg>open</c> it or <cr>discard</c> it?",
+                        draft->title.empty() ? "" : fmt::format(" (<cy>{}</c>)", draft->title)),
+            "Discard",
+            "Open",
+            [open, draft](auto, bool openDraft) mutable {
+                if (openDraft) return open(std::move(draft));
+                api::clearDraft();
+                open(std::nullopt);
+            });
     });
 }
 
 void ImprovedGuidePopup::failCreateFlow(std::string message) {
-    if (m_authProcess)
-        m_authProcess->setFailure(std::move(message));
-    else
-        FLAlertLayer::create("Error", message, "OK")->show();
+    if (!m_authProcess) {
+        auto process = ProcessPopup::create("");
+        process->show();
+        return process->setFailure(std::move(message));
+    }
+    m_authProcess->setFailure(std::move(message));
 }
 
 void ImprovedGuidePopup::endCreateFlow() {

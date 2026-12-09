@@ -2,6 +2,7 @@
 #include <Geode/Geode.hpp>
 #include "Api.hpp"
 #include "GuideRating.hpp"
+#include <Geode/ui/Toggler.hpp>
 
 using namespace geode::prelude;
 
@@ -23,6 +24,7 @@ protected:
     Button* m_editBtn = nullptr;
     Button* m_reportBtn = nullptr;
     GuideRating* m_rating = nullptr;
+    Toggler* m_savedToggler = nullptr;
 
     void showRating(api::GuideInfo const& info);
 

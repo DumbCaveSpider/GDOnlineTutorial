@@ -224,12 +224,13 @@ void AdminUserGuidePopup::openEditor(int id) {
     auto req = web::WebRequest();
     req.header("Authorization", "Bearer " + m_token);
     req.param("id", id);
-    m_actionTask.spawn(req.get(api::baseUrl() + "/getGuide"), [this](web::WebResponse res) {
+    auto process = ProcessPopup::create("Loading guide...");
+    process->show();
+    m_actionTask.spawn(req.get(api::baseUrl() + "/getGuide"), [this, process = Ref(process)](web::WebResponse res) {
         auto result = api::parseGuide(res);
-        if (!result) {
-            FLAlertLayer::create("Error", fmt::format("Failed to load guide:\n{}", result.unwrapErr()), "OK")->show();
-            return;
-        }
+        if (!result) return process->setFailure(fmt::format("Failed to load guide:\n{}", result.unwrapErr()));
+        process->setSuccess("Loaded!");
+        if (process->getParent()) static_cast<Popup*>(process.data())->onClose(nullptr);
         auto guide = std::move(result).unwrap();
         if (auto popup = CreateGuidePopup::createEdit(m_token, guide, [self = Ref(this)] { self->fetch(); })) popup->show();
     });
@@ -247,14 +248,11 @@ void AdminUserGuidePopup::deleteGuide(api::GuideInfo const& info) {
             auto req = web::WebRequest();
             req.header("Authorization", "Bearer " + self->m_token);
             req.param("id", id);
-            self->m_actionTask.spawn(req.send("DELETE", api::baseUrl() + "/deleteGuide"), [self](web::WebResponse res) {
-                if (!res.ok()) {
-                    std::string msg = fmt::format("HTTP {}", res.code());
-                    if (auto json = res.json(); json && (*json)["error"].isString()) msg = (*json)["error"].asString().unwrap();
-                    FLAlertLayer::create("Action Failed", msg, "OK")->show();
-                    return;
-                }
-                Notification::create("Guide deleted", NotificationIcon::Success)->show();
+            auto process = ProcessPopup::create("Deleting guide...");
+            process->show();
+            self->m_actionTask.spawn(req.send("DELETE", api::baseUrl() + "/deleteGuide"), [self, process = Ref(process)](web::WebResponse res) {
+                if (!res.ok()) return process->setFailure(fmt::format("Delete failed:\n{}", api::errorMessage(res)));
+                process->setSuccess("Guide deleted");
                 self->fetch();
             });
         });

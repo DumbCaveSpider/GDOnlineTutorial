@@ -1,6 +1,7 @@
 #pragma once
 #include <Geode/Geode.hpp>
 #include <Geode/utils/web.hpp>
+#include <asp/fs.hpp>
 
 namespace api {
     struct GuideInfo {
@@ -127,4 +128,23 @@ namespace api {
     geode::Result<GuideListPage> parseGuideList(geode::utils::web::WebResponse const& res);
     geode::Result<GuideReportPage> parseReportList(geode::utils::web::WebResponse const& res);
     geode::Result<Guide> parseGuide(geode::utils::web::WebResponse const& res);
+
+    /// Server error text from a response ("error" field), or "HTTP <code>"
+    std::string errorMessage(geode::utils::web::WebResponse const& res);
+
+    // saved (favorited) guides, stored in <mods save dir>/<mod id>/saved_guides.json
+    std::vector<GuideInfo> savedGuides();
+    bool isGuideSaved(int id);
+    void setGuideSaved(GuideInfo const& info, bool saved);
+
+    // unfinished guide draft, stored in <mods save dir>/<mod id>/draft_guide.json
+    struct GuideDraft {
+        std::string title;
+        std::string description;
+        std::string emote;
+        std::vector<std::string> pages;
+    };
+    std::optional<GuideDraft> loadDraft();
+    void saveDraft(GuideDraft const& draft);
+    void clearDraft();
 }
