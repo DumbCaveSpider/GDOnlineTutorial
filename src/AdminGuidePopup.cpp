@@ -63,12 +63,12 @@ bool AdminGuidePopup::init() {
     m_prevBtn = Button::createWithNode(prevSpr, [this](auto) {
         if (m_page > 0) this->fetchPage(m_page - 1);
     });
-    m_buttonMenu->addChildAtPosition(m_prevBtn, Anchor::Left, {-20.f, -5.f}, false);
+    m_buttonMenu->addChildAtPosition(m_prevBtn, Anchor::Left, {-20.f, 0.f}, false);
 
     auto nextSpr = CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png");
     nextSpr->setFlipX(true);
     m_nextBtn = Button::createWithNode(nextSpr, [this](auto) { this->fetchPage(m_page + 1); });
-    m_buttonMenu->addChildAtPosition(m_nextBtn, Anchor::Right, {20.f, -5.f}, false);
+    m_buttonMenu->addChildAtPosition(m_nextBtn, Anchor::Right, {20.f, 0.f}, false);
 
     m_pageLabel = Label::create("", "goldFont.fnt");
     m_pageLabel->setScale(0.45f);

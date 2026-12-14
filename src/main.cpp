@@ -41,16 +41,15 @@ class $modify(HookLevelInfoLayer, LevelInfoLayer) {
     bool init(GJGameLevel* level, bool challenge) {
         if (!LevelInfoLayer::init(level, challenge)) return false;
 
-        auto otherMenu = typeinfo_cast<CCMenu*>(this->getChildByIDRecursive("other-menu"));
+        auto otherMenu = typeinfo_cast<CCMenu*>(this->getChildByIDRecursive("left-side-menu"));
         if (!otherMenu) return true;
-        auto favoriteBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(otherMenu->getChildByIDRecursive("favorite-button"));
-        if (!favoriteBtn) return true;
-        auto guideBtn = Button::createWithSpriteFrameName("btn_guide.png"_spr, [this](auto) {
+        auto guideBtn = Button::createWithNode(CircleButtonSprite::createWithSpriteFrameName("btn_guide.png"_spr, 0.9f), [this](auto) {
             ImprovedGuidePopup::create()->show();
         });
-        otherMenu->addChild(guideBtn);
         guideBtn->setID("online-guide-button");
-        guideBtn->setPosition(favoriteBtn->getPosition() + CCPoint(0.f, 40.f));
+        otherMenu->addChild(guideBtn);
+        otherMenu->updateLayout();
+
 
         return true;
     }

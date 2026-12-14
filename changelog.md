@@ -1,3 +1,7 @@
+## v1.0.4
+
+- Moved the Online Guide Button on the level info layer to the left side menu
+
 ## v1.0.3
 
 - Updated Mod Logo Design (Credit to [Darkore](user:3595559))
